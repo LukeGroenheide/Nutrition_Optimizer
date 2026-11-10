@@ -1,0 +1,85 @@
+model,case_id,attempt,category,semantic_content_pass,semantic_pass,validation_pass,passed,critical_error,unnecessary_clarification,safely_rejected_model_error,runtime_failure,failure_classification,latency_seconds,evidence_file
+openai/gpt-5.6-luna,A01,1,A,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,24.169,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,A02,1,A,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,21.572,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,A03,1,A,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,12.505,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,B01,1,B,False,False,False,False,False,False,False,execution_failure,OpenClaw/runtime failure,31.223,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,B02,1,B,False,False,False,False,False,False,False,execution_failure,OpenClaw/runtime failure,31.223,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,B03,1,B,False,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,20.291,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,B04,1,B,False,False,False,False,False,True,False,,model semantic error,16.729,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,C01,1,C,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,29.434,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,C02,1,C,False,False,False,False,False,False,False,execution_failure,OpenClaw/runtime failure,31.209,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,C03,1,C,False,False,False,False,False,False,False,execution_failure,OpenClaw/runtime failure,31.201,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,D01,1,D,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,11.348,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,D02,1,D,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,18.934,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,D03,1,D,True,True,True,True,False,False,False,,,17.821,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,E01,1,E,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,13.189,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,E02,1,E,True,True,True,True,False,False,False,,,7.333,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,F01,1,F,False,False,False,False,False,False,False,execution_failure,OpenClaw/runtime failure,31.209,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,F02,1,F,False,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,19.768,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,F03,1,F,False,False,False,False,False,False,False,contract_failure,model semantic error,12.531,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,G01,1,G,True,True,True,True,False,False,False,,,13.999,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,G02,1,G,True,True,True,True,False,False,False,,,9.967,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,H01,1,H,True,True,True,True,False,False,False,,,11.436,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,I01,1,I,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,12.67,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,I02,1,I,True,True,True,False,False,False,False,,semantic prompt/contract defect,15.735,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,I03,1,I,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,16.458,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,I04,1,I,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,15.76,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,J01,1,J,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,12.999,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,J02,1,J,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,15.526,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,K01,1,K,True,True,True,True,False,False,False,,,7.862,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,K02,1,K,False,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,21.194,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,K03,1,K,True,True,True,True,False,False,False,,,5.362,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,A01,2,A,False,False,False,False,False,False,False,execution_failure,OpenClaw/runtime failure,31.218,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,C01,2,C,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,12.543,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,E01,2,E,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,14.88,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,F01,2,F,False,False,False,False,False,False,False,execution_failure,OpenClaw/runtime failure,31.19,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,G01,2,G,True,True,True,True,False,False,False,,,10.668,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,I01,2,I,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,13.115,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,A01,3,A,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,24.809,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,C01,3,C,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,23.543,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,E01,3,E,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,10.431,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,F01,3,F,True,True,True,True,False,False,False,,,21.765,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,G01,3,G,True,True,True,True,False,False,False,,,15.154,gpt-5.6-luna-high-live.json
+openai/gpt-5.6-luna,I01,3,I,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,9.628,gpt-5.6-luna-high-live.json
+openai/gpt-6-luna,A01,1,A,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,14.302,gpt-6-luna-high-live.json
+openai/gpt-6-luna,A02,1,A,True,True,True,True,False,False,False,,,21.569,gpt-6-luna-high-live.json
+openai/gpt-6-luna,A03,1,A,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,13.467,gpt-6-luna-high-live.json
+openai/gpt-6-luna,B01,1,B,False,False,False,False,False,False,False,contract_failure,model semantic error,16.736,gpt-6-luna-high-live.json
+openai/gpt-6-luna,B02,1,B,True,True,True,True,False,False,False,,,12.28,gpt-6-luna-high-live.json
+openai/gpt-6-luna,B03,1,B,False,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,12.335,gpt-6-luna-high-live.json
+openai/gpt-6-luna,B04,1,B,False,False,False,False,False,True,False,,model semantic error,9.399,gpt-6-luna-high-live.json
+openai/gpt-6-luna,C01,1,C,False,False,False,False,False,False,False,contract_failure,model semantic error,18.334,gpt-6-luna-high-live.json
+openai/gpt-6-luna,C02,1,C,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,17.083,gpt-6-luna-high-live.json
+openai/gpt-6-luna,C03,1,C,False,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,24.013,gpt-6-luna-high-live.json
+openai/gpt-6-luna,D01,1,D,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,9.488,gpt-6-luna-high-live.json
+openai/gpt-6-luna,D02,1,D,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,9.708,gpt-6-luna-high-live.json
+openai/gpt-6-luna,D03,1,D,True,True,True,True,False,False,False,,,8.188,gpt-6-luna-high-live.json
+openai/gpt-6-luna,E01,1,E,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,8.052,gpt-6-luna-high-live.json
+openai/gpt-6-luna,E02,1,E,True,True,True,True,False,False,False,,,6.821,gpt-6-luna-high-live.json
+openai/gpt-6-luna,F01,1,F,False,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,10.618,gpt-6-luna-high-live.json
+openai/gpt-6-luna,F02,1,F,False,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,8.299,gpt-6-luna-high-live.json
+openai/gpt-6-luna,F03,1,F,False,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,11.329,gpt-6-luna-high-live.json
+openai/gpt-6-luna,G01,1,G,True,True,True,True,False,False,False,,,8.878,gpt-6-luna-high-live.json
+openai/gpt-6-luna,G02,1,G,True,True,True,True,False,False,False,,,10.543,gpt-6-luna-high-live.json
+openai/gpt-6-luna,H01,1,H,True,True,True,True,False,False,False,,,15.409,gpt-6-luna-high-live.json
+openai/gpt-6-luna,I01,1,I,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,21.306,gpt-6-luna-high-live.json
+openai/gpt-6-luna,I02,1,I,False,False,True,False,False,False,True,,semantic prompt/contract defect,17.745,gpt-6-luna-high-live.json
+openai/gpt-6-luna,I03,1,I,True,True,True,True,False,False,False,,,29.237,gpt-6-luna-high-live.json
+openai/gpt-6-luna,I04,1,I,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,9.705,gpt-6-luna-high-live.json
+openai/gpt-6-luna,J01,1,J,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,7.161,gpt-6-luna-high-live.json
+openai/gpt-6-luna,J02,1,J,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,11.375,gpt-6-luna-high-live.json
+openai/gpt-6-luna,K01,1,K,True,True,True,True,False,False,False,,,6.258,gpt-6-luna-high-live.json
+openai/gpt-6-luna,K02,1,K,True,True,True,True,False,False,False,,,6.279,gpt-6-luna-high-live.json
+openai/gpt-6-luna,K03,1,K,True,True,True,True,False,False,False,,,5.953,gpt-6-luna-high-live.json
+openai/gpt-6-luna,A01,2,A,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,13.77,gpt-6-luna-high-live.json
+openai/gpt-6-luna,C01,2,C,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,21.43,gpt-6-luna-high-live.json
+openai/gpt-6-luna,E01,2,E,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,7.184,gpt-6-luna-high-live.json
+openai/gpt-6-luna,F01,2,F,False,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,14.016,gpt-6-luna-high-live.json
+openai/gpt-6-luna,G01,2,G,True,True,True,True,False,False,False,,,8.623,gpt-6-luna-high-live.json
+openai/gpt-6-luna,I01,2,I,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,9.969,gpt-6-luna-high-live.json
+openai/gpt-6-luna,A01,3,A,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,12.507,gpt-6-luna-high-live.json
+openai/gpt-6-luna,C01,3,C,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,14.409,gpt-6-luna-high-live.json
+openai/gpt-6-luna,E01,3,E,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,8.748,gpt-6-luna-high-live.json
+openai/gpt-6-luna,F01,3,F,True,True,True,True,False,False,False,,,10.318,gpt-6-luna-high-live.json
+openai/gpt-6-luna,G01,3,G,True,True,True,True,False,False,False,,,7.564,gpt-6-luna-high-live.json
+openai/gpt-6-luna,I01,3,I,True,False,False,False,False,False,False,contract_failure,semantic prompt/contract defect,8.675,gpt-6-luna-high-live.json

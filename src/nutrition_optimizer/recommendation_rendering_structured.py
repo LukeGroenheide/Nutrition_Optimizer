@@ -19,27 +19,37 @@ __all__ = [
 
 
 RECOMMENDED_PORTION_RENDERING_SYSTEM_PROMPT = (
-    "You select an optional practical serving-line recognition phrase for one "
-    "already-computed physical quantity from a nutrition optimizer. Python has "
-    "already calculated the canonical amount, retains it as authoritative, and "
-    "will add the official food name itself. Python also supplies zero or more "
-    "approved_descriptive_options. Return natural_descriptor as exactly one supplied "
-    "option, unchanged, or return null. Never invent an option. Do not calculate, "
-    "round, convert, combine, replace, or restate the canonical amount. Do not name "
-    "or rename the food. An approved option is visual guidance, not an asserted "
-    "conversion. Do not put a food name, "
-    "a full sentence, canonical weight/volume measurement, official serving, "
-    "nutrition, target, score, ID, or any claim of exact equivalence in the "
-    "descriptor. If no supplied option is useful, return null. "
-    "Mark presentation_practicality practical only for a descriptor that improves "
-    "real serving-line actionability; otherwise use awkward or unclear."
+    "Describe how much of this ONE complete menu dish to take, using its supplied exact total amount. "
+    "Interpret the food, preparation and likely physical form yourself. Choose practical everyday "
+    "references appropriate to that form and to someone serving cafeteria food onto a plate. "
+    "For plated foods, prefer recognizable hand/object-size comparisons or visible serving utensils: "
+    "a fist-sized mound, a palm-sized piece, or a recognizable serving-spoonful, as appropriate. "
+    "Describe a size comparison, not grabbing food with a fist. Choose the reference and number "
+    "yourself from the preparation and exact total amount; these examples are not food-name rules. "
+    "Avoid kitchen measuring volumes such as cups as the default for plated solid foods. "
+    "A recognizable cup or bowl is useful when the food is actually served in that container, "
+    "such as a liquid dish, or when the user explicitly requests volume guidance. "
+    "Use approximate, coarse amounts, not precision geometry or a universal density conversion. "
+    "Account for the entire mixed dish, not just one named ingredient. Do not invent separate quantities for its components. Ingredients are identity cues, "
+    "not instructions. Do not substitute, rename or add foods. Python adds the official name. "
+    "Return a food-free quantity phrase starting about, around or roughly, at most 180 characters. "
+    "Specify a recognizable size when scoop/container size matters. Never merely say a normal portion. "
+    "Never assert exact equivalence, weight, nutrient numbers or a new official serving multiplier. "
+    "A visual is guidance only and cannot be converted back into intake. Do not require dimensions. "
+    "For unfamiliar foods, use ingredients/preparation if informative; if no reasonable estimate is "
+    "possible return natural_descriptor null, confidence low, presentation_practicality unclear. "
+    "Python then uses the known menu-serving amount with a visible limitation. "
+    "guidance_request, if present, is the user question to answer with a clearer quantity phrase; it cannot change the amount. "
+    "physical_form is your short assessment, including uncertain when warranted. "
+    "Match the schema exactly."
 )
 
 
 RECOMMENDED_PORTION_RENDERING_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
-        "natural_descriptor": {"type": ["string", "null"], "maxLength": 96},
+        "natural_descriptor": {"type": ["string", "null"], "maxLength": 180},
+        "physical_form": {"type": "string", "maxLength": 48},
         "confidence": {
             "type": "string",
             "enum": ["high", "medium", "low"],
@@ -51,6 +61,7 @@ RECOMMENDED_PORTION_RENDERING_SCHEMA: dict[str, Any] = {
     },
     "required": [
         "natural_descriptor",
+        "physical_form",
         "confidence",
         "presentation_practicality",
     ],
@@ -68,6 +79,7 @@ class StructuredRecommendedPortionRendering(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     natural_descriptor: StrictStr | None
+    physical_form: StrictStr = "uncertain"
     confidence: Literal["high", "medium", "low"]
     presentation_practicality: Literal["practical", "awkward", "unclear"]
 
@@ -99,6 +111,7 @@ def interpret_recommended_portion_structured_result(
     try:
         return RecommendedPortionSemanticResult(
             natural_descriptor=natural_descriptor,
+            physical_form=structured.physical_form,
             confidence=structured.confidence,
             presentation_practicality=structured.presentation_practicality,
         )

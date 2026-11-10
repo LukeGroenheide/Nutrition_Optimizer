@@ -216,10 +216,19 @@ class ServingPresentationCalibration:
     whole_item_aliases: tuple[str, ...] = ()
     whole_equivalent_minimum: Decimal = Decimal("1")
     display_rounding_increment: Decimal | None = None
+    scope_policy: str = 'exact_version'
+    scope_content_signature: str | None = None
+    scope_station_name: str | None = None
+    scope_station_concept_id: int | str | None = None
+    scope_any_station: bool = False
 
     def __post_init__(self) -> None:
         if not isinstance(self.source_identifier, SourceIdentifier):
             raise TypeError("source_identifier must be a SourceIdentifier")
+        if self.scope_policy not in {'exact_version', 'source_serving', 'archival'}:
+            raise ValueError('invalid calibration scope')
+        if type(self.scope_any_station) is not bool:
+            raise ValueError('invalid station scope')
         _require_text(self.calibration_id, "calibration_id")
         _require_text(self.provenance, "provenance")
         if type(self.calibration_version) is not int or self.calibration_version < 1:
@@ -261,11 +270,21 @@ class ServingPresentationCalibration:
         elif self.whole_item_aliases:
             raise ValueError("whole_item_aliases require a whole-item presentation")
 
-    def matches(self, source_identifier: SourceIdentifier, serving: Serving) -> bool:
+    def matches(self, source_identifier: SourceIdentifier, serving: Serving, *,
+                content_signature=None, station_name=None, station_concept_id=None,
+                frozen=False) -> bool:
         """Require both stable identity and the observed official serving."""
 
         if source_identifier != self.source_identifier or not isinstance(serving, Serving):
             return False
+        if self.scope_policy == 'archival':
+            if not frozen:
+                return False
+        else:
+            if self.scope_policy == 'exact_version' and (not self.scope_content_signature or content_signature != self.scope_content_signature):
+                return False
+            if not self.scope_any_station and (station_name != self.scope_station_name or station_concept_id != self.scope_station_concept_id):
+                return False
         return (
             serving.quantity == self.expected_serving_quantity
             and serving.unit is not None
@@ -377,13 +396,15 @@ class PresentationCalibrationRegistry:
         self,
         source_identifier: SourceIdentifier | None,
         serving: Serving,
+        *, content_signature=None, station_name=None, station_concept_id=None,
     ) -> ServingPresentationCalibration | None:
         if source_identifier is None or not isinstance(source_identifier, SourceIdentifier):
             return None
         if not isinstance(serving, Serving):
             raise TypeError("serving must be a Serving")
         for calibration in self.calibrations:
-            if calibration.matches(source_identifier, serving):
+            if calibration.matches(source_identifier, serving, content_signature=content_signature,
+                                   station_name=station_name, station_concept_id=station_concept_id):
                 return calibration
         return None
 
@@ -395,6 +416,9 @@ class PresentationCalibrationRegistry:
 DEFAULT_PHELPS_PRESENTATION_CALIBRATIONS = PresentationCalibrationRegistry(
     (
         ServingPresentationCalibration(
+            # The original observation did not record a recipe signature/station.
+            # Keep old frozen bindings readable; new use needs an explicit scope.
+            scope_policy='archival',
             calibration_id="phelps-baked-sweet-potato-quarter",
             calibration_version=1,
             provenance="Operator observation at Phelps, 2026-09-03: 1 Each = 4 quarter pieces = 1 whole sweet potato",

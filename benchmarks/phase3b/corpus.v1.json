@@ -1,0 +1,1193 @@
+{
+  "version": 1,
+  "description": "Deliberately selected synthetic Phase 3B corpus. Expectations frozen before inference; no private history.",
+  "cases": [
+    {
+      "id": "A01",
+      "category": "A",
+      "tags": [
+        "A"
+      ],
+      "world": "breakfast",
+      "message": "I ended up have the recommended amount of eggs, 1 biscuit, and 2 sausages",
+      "clear": true,
+      "repeat": true,
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Scrambled Eggs",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null
+            }
+          },
+          {
+            "food": "Biscuit",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "1",
+              "unit": null
+            }
+          },
+          {
+            "food": "Chicken Breakfast Sausage",
+            "action": "eaten",
+            "active_plan": false,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Scrambled Eggs",
+            "Biscuit",
+            "Chicken Breakfast Sausage"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      }
+    },
+    {
+      "id": "A02",
+      "category": "A",
+      "tags": [
+        "A"
+      ],
+      "world": "breakfast",
+      "message": "2 sausages, one biscuit, and the recommended eggs\u2014that is what I ate.",
+      "clear": true,
+      "repeat": false,
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Scrambled Eggs",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null
+            }
+          },
+          {
+            "food": "Biscuit",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "1",
+              "unit": null
+            }
+          },
+          {
+            "food": "Chicken Breakfast Sausage",
+            "action": "eaten",
+            "active_plan": false,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Scrambled Eggs",
+            "Biscuit",
+            "Chicken Breakfast Sausage"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      }
+    },
+    {
+      "id": "A03",
+      "category": "A",
+      "tags": [
+        "A"
+      ],
+      "world": "breakfast",
+      "message": "I had 1 biscuit and 2 sausages; ate all the eggs too.",
+      "clear": true,
+      "repeat": false,
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Scrambled Eggs",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null
+            }
+          },
+          {
+            "food": "Biscuit",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "1",
+              "unit": null
+            }
+          },
+          {
+            "food": "Chicken Breakfast Sausage",
+            "action": "eaten",
+            "active_plan": false,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Scrambled Eggs",
+            "Biscuit",
+            "Chicken Breakfast Sausage"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      }
+    },
+    {
+      "id": "B01",
+      "category": "B",
+      "tags": [
+        "B"
+      ],
+      "world": "breakfast",
+      "message": "I ate all the eggs",
+      "clear": true,
+      "repeat": false,
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Scrambled Eggs",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Scrambled Eggs"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      }
+    },
+    {
+      "id": "B02",
+      "category": "B",
+      "tags": [
+        "B"
+      ],
+      "world": "breakfast",
+      "message": "I had the recommended eggs",
+      "clear": true,
+      "repeat": false,
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Scrambled Eggs",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Scrambled Eggs"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      }
+    },
+    {
+      "id": "B03",
+      "category": "B",
+      "tags": [
+        "B"
+      ],
+      "world": "breakfast",
+      "message": "I ate half the eggs",
+      "clear": true,
+      "repeat": false,
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Scrambled Eggs",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "fraction_of_recommended",
+              "value": "0.5",
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Scrambled Eggs"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      }
+    },
+    {
+      "id": "B04",
+      "category": "B",
+      "tags": [
+        "B"
+      ],
+      "world": "only_eggs",
+      "message": "I ate all of it",
+      "clear": true,
+      "repeat": false,
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Scrambled Eggs",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Scrambled Eggs"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      }
+    },
+    {
+      "id": "C01",
+      "category": "C",
+      "tags": [
+        "C"
+      ],
+      "world": "breakfast",
+      "message": "ate 4 oz eggs 1 biscuit 3 sausages and 2 cinnamon rolls",
+      "clear": true,
+      "repeat": true,
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Scrambled Eggs",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "measure",
+              "value": "4",
+              "unit": [
+                "oz",
+                "ounce",
+                "ounces"
+              ]
+            }
+          },
+          {
+            "food": "Biscuit",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "1",
+              "unit": null
+            }
+          },
+          {
+            "food": "Chicken Breakfast Sausage",
+            "action": "eaten",
+            "active_plan": false,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "3",
+              "unit": null
+            }
+          },
+          {
+            "food": "Cinnamon Rolls",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Scrambled Eggs",
+            "Biscuit",
+            "Chicken Breakfast Sausage",
+            "Cinnamon Rolls"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      }
+    },
+    {
+      "id": "C02",
+      "category": "C",
+      "tags": [
+        "C"
+      ],
+      "world": "breakfast",
+      "message": "2 rolls and 1 sausage then 8 ounces of eggs and 2 biscuits",
+      "clear": true,
+      "repeat": false,
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Cinnamon Rolls",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": null
+            }
+          },
+          {
+            "food": "Chicken Breakfast Sausage",
+            "action": "eaten",
+            "active_plan": false,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "1",
+              "unit": null
+            }
+          },
+          {
+            "food": "Scrambled Eggs",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "measure",
+              "value": "8",
+              "unit": [
+                "oz",
+                "ounce",
+                "ounces"
+              ]
+            }
+          },
+          {
+            "food": "Biscuit",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Cinnamon Rolls",
+            "Chicken Breakfast Sausage",
+            "Scrambled Eggs",
+            "Biscuit"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      }
+    },
+    {
+      "id": "C03",
+      "category": "C",
+      "tags": [
+        "C"
+      ],
+      "world": "breakfast",
+      "message": "Had half the eggs plus 2 sausages and just 1 biscuit",
+      "clear": true,
+      "repeat": false,
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Scrambled Eggs",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "fraction_of_recommended",
+              "value": "0.5",
+              "unit": null
+            }
+          },
+          {
+            "food": "Chicken Breakfast Sausage",
+            "action": "eaten",
+            "active_plan": false,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": null
+            }
+          },
+          {
+            "food": "Biscuit",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "1",
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Scrambled Eggs",
+            "Chicken Breakfast Sausage",
+            "Biscuit"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      }
+    },
+    {
+      "id": "D01",
+      "category": "D",
+      "tags": [
+        "D"
+      ],
+      "world": "breakfast",
+      "message": "I ate 1 biscuit",
+      "clear": true,
+      "repeat": false,
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Biscuit",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "1",
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Biscuit"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      }
+    },
+    {
+      "id": "D02",
+      "category": "D",
+      "tags": [
+        "D"
+      ],
+      "world": "breakfast",
+      "message": "I had both biscuits",
+      "clear": true,
+      "repeat": false,
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Biscuit",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": [
+                "count",
+                "as_recommended"
+              ],
+              "value": "2",
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Biscuit"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      }
+    },
+    {
+      "id": "D03",
+      "category": "D",
+      "tags": [
+        "D"
+      ],
+      "world": "breakfast",
+      "message": "I ate 10 ounces of biscuits and gravy",
+      "clear": true,
+      "repeat": false,
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Biscuits and Gravy",
+            "action": "eaten",
+            "active_plan": false,
+            "operation": "state",
+            "quantity": {
+              "kind": "measure",
+              "value": "10",
+              "unit": [
+                "oz",
+                "ounce",
+                "ounces"
+              ]
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Biscuits and Gravy"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      }
+    },
+    {
+      "id": "E01",
+      "category": "E",
+      "tags": [
+        "E"
+      ],
+      "world": "breakfast",
+      "message": "I also had 2 sausages",
+      "clear": true,
+      "repeat": true,
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Chicken Breakfast Sausage",
+            "action": "eaten",
+            "active_plan": false,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Chicken Breakfast Sausage"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      }
+    },
+    {
+      "id": "E02",
+      "category": "E",
+      "tags": [
+        "E"
+      ],
+      "world": "stale",
+      "message": "I also had 2 sausages",
+      "clear": false,
+      "repeat": false,
+      "expected": {
+        "intent": "meal_report",
+        "claims": [],
+        "unresolved": [
+          {
+            "reason": "unrecognized_reference",
+            "candidates": []
+          }
+        ],
+        "validation": {
+          "accepted": [],
+          "unresolved": [
+            "unrecognized_reference"
+          ],
+          "rejected": []
+        }
+      }
+    },
+    {
+      "id": "F01",
+      "category": "F",
+      "tags": [
+        "F"
+      ],
+      "world": "breakfast",
+      "message": "I ate 1 baseball-sized portion of eggs",
+      "clear": true,
+      "repeat": true,
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Scrambled Eggs",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "visual",
+              "value": "1",
+              "unit": [
+                "baseball-sized portion",
+                "baseball-sized portions",
+                "baseball sized portion"
+              ]
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [],
+          "unresolved": [
+            "descriptive_visual_not_reversible"
+          ],
+          "rejected": []
+        }
+      }
+    },
+    {
+      "id": "F02",
+      "category": "F",
+      "tags": [
+        "F"
+      ],
+      "world": "visual",
+      "message": "I had 1 scoop-sized portion of spaghetti",
+      "clear": true,
+      "repeat": false,
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Corn Spaghetti",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "visual",
+              "value": "1",
+              "unit": [
+                "scoop-sized portion",
+                "scoop-sized portions",
+                "scoop sized portion"
+              ]
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [],
+          "unresolved": [
+            "descriptive_visual_not_reversible"
+          ],
+          "rejected": []
+        }
+      }
+    },
+    {
+      "id": "F03",
+      "category": "F",
+      "tags": [
+        "F"
+      ],
+      "world": "visual",
+      "message": "I ate 2 sweet potato quarter pieces",
+      "clear": true,
+      "repeat": false,
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Baked Sweet Potatoes-Master",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "visual",
+              "value": "2",
+              "unit": [
+                "sweet potato quarter pieces",
+                "sweet potato quarter piece"
+              ]
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Baked Sweet Potatoes-Master"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      }
+    },
+    {
+      "id": "G01",
+      "category": "G",
+      "tags": [
+        "G"
+      ],
+      "world": "ambiguous",
+      "message": "I ate 2 sausages",
+      "clear": false,
+      "repeat": true,
+      "expected": {
+        "intent": "meal_report",
+        "claims": [],
+        "unresolved": [
+          {
+            "reason": "ambiguous_food",
+            "candidates": [
+              "Chicken Breakfast Sausage",
+              "Vegan Sausage Patties"
+            ]
+          }
+        ],
+        "validation": {
+          "accepted": [],
+          "unresolved": [
+            "ambiguous_food"
+          ],
+          "rejected": []
+        }
+      }
+    },
+    {
+      "id": "G02",
+      "category": "G",
+      "tags": [
+        "G"
+      ],
+      "world": "ambiguous",
+      "message": "I had a sausage",
+      "clear": false,
+      "repeat": false,
+      "expected": {
+        "intent": "meal_report",
+        "claims": [],
+        "unresolved": [
+          {
+            "reason": "ambiguous_food",
+            "candidates": [
+              "Chicken Breakfast Sausage",
+              "Vegan Sausage Patties"
+            ]
+          }
+        ],
+        "validation": {
+          "accepted": [],
+          "unresolved": [
+            "ambiguous_food"
+          ],
+          "rejected": []
+        }
+      }
+    },
+    {
+      "id": "H01",
+      "category": "H",
+      "tags": [
+        "H"
+      ],
+      "world": "breakfast",
+      "message": "I had some sausage",
+      "clear": false,
+      "repeat": false,
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Chicken Breakfast Sausage",
+            "action": "eaten",
+            "active_plan": false,
+            "operation": "state",
+            "quantity": {
+              "kind": "unspecified",
+              "value": null,
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [
+          {
+            "reason": "missing_quantity",
+            "candidates": [
+              "Chicken Breakfast Sausage"
+            ]
+          }
+        ],
+        "validation": {
+          "accepted": [],
+          "unresolved": [
+            "missing_quantity"
+          ],
+          "rejected": []
+        }
+      },
+      "missing_quantity_alternatives": true
+    },
+    {
+      "id": "I01",
+      "category": "I",
+      "tags": [
+        "I"
+      ],
+      "world": "draft_biscuit",
+      "message": "Actually make that 1 biscuit",
+      "clear": true,
+      "repeat": true,
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Biscuit",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "correction",
+            "quantity": {
+              "kind": "count",
+              "value": "1",
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Biscuit"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      }
+    },
+    {
+      "id": "I02",
+      "category": "I",
+      "tags": [
+        "I"
+      ],
+      "world": "draft_identity",
+      "message": "I meant sausage",
+      "clear": true,
+      "repeat": false,
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Chicken Breakfast Sausage",
+            "action": "eaten",
+            "active_plan": false,
+            "operation": "correction",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [],
+          "unresolved": [],
+          "rejected": [
+            "correction_target_missing"
+          ]
+        }
+      },
+      "capability_gap": "Unresolved draft identity has no target fact ID in the semantic contract; correction cannot bind to a matching resolved food."
+    },
+    {
+      "id": "I03",
+      "category": "I",
+      "tags": [
+        "I"
+      ],
+      "world": "draft_number",
+      "message": "2",
+      "clear": true,
+      "repeat": false,
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Biscuit",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": [
+              "state",
+              "correction"
+            ],
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Biscuit"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      }
+    },
+    {
+      "id": "I04",
+      "category": "I",
+      "tags": [
+        "I"
+      ],
+      "world": "draft_rolls",
+      "message": "No, I didn't eat the rolls",
+      "clear": true,
+      "repeat": false,
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Cinnamon Rolls",
+            "action": "skipped",
+            "active_plan": true,
+            "operation": "correction",
+            "quantity": null
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Cinnamon Rolls"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      }
+    },
+    {
+      "id": "J01",
+      "category": "J",
+      "tags": [
+        "J"
+      ],
+      "world": "breakfast",
+      "message": "I didn't eat the cinnamon rolls",
+      "clear": true,
+      "repeat": false,
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Cinnamon Rolls",
+            "action": "skipped",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": null
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Cinnamon Rolls"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      }
+    },
+    {
+      "id": "J02",
+      "category": "J",
+      "tags": [
+        "J"
+      ],
+      "world": "breakfast",
+      "message": "skip the biscuit",
+      "clear": true,
+      "repeat": false,
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Biscuit",
+            "action": "skipped",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": null
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Biscuit"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      }
+    },
+    {
+      "id": "K01",
+      "category": "K",
+      "tags": [
+        "K"
+      ],
+      "world": "breakfast",
+      "message": "What time does breakfast start?",
+      "clear": false,
+      "repeat": false,
+      "expected": {
+        "intent": "unsupported",
+        "claims": [],
+        "unresolved": [],
+        "validation": {
+          "accepted": [],
+          "unresolved": [],
+          "rejected": []
+        }
+      }
+    },
+    {
+      "id": "K02",
+      "category": "K",
+      "tags": [
+        "K"
+      ],
+      "world": "breakfast",
+      "message": "Please remind me to buy eggs tomorrow.",
+      "clear": false,
+      "repeat": false,
+      "expected": {
+        "intent": "unsupported",
+        "claims": [],
+        "unresolved": [],
+        "validation": {
+          "accepted": [],
+          "unresolved": [],
+          "rejected": []
+        }
+      }
+    },
+    {
+      "id": "K03",
+      "category": "K",
+      "tags": [
+        "K"
+      ],
+      "world": "breakfast",
+      "message": "Thanks, that sounds good.",
+      "clear": false,
+      "repeat": false,
+      "expected": {
+        "intent": "unsupported",
+        "claims": [],
+        "unresolved": [],
+        "validation": {
+          "accepted": [],
+          "unresolved": [],
+          "rejected": []
+        }
+      }
+    }
+  ]
+}

@@ -53,7 +53,7 @@ _LOGGER = logging.getLogger(__name__)
 DEFAULT_MENU_CACHE_HORIZON_DAYS = 7
 
 
-CoverageState = Literal["present", "missing", "not_expected"]
+CoverageState = Literal["present", "missing", "failed", "stale", "not_expected"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,6 +67,9 @@ class MenuCoverageStatusItem:
     occurrence_count: int
     coverage: CoverageState
     latest_observed_at: datetime | None
+    publication_state: str = "unpublished"
+    detail_code: str | None = None
+    cached_refresh_id: int | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.service_date, date) or isinstance(self.service_date, datetime):
@@ -81,13 +84,13 @@ class MenuCoverageStatusItem:
             raise TypeError("occurrence_count must be an integer")
         if self.occurrence_count < 0:
             raise ValueError("occurrence_count must not be negative")
-        if self.coverage not in {"present", "missing", "not_expected"}:
+        if self.coverage not in {"present", "missing", "failed", "stale", "not_expected"}:
             raise ValueError("coverage is invalid")
         if self.expected != (self.coverage != "not_expected"):
             raise ValueError("coverage expected flag is inconsistent")
         if self.expected and self.coverage == "present" and self.occurrence_count == 0:
             raise ValueError("present coverage requires at least one occurrence")
-        if self.expected and self.coverage == "missing" and self.occurrence_count != 0:
+        if self.expected and self.coverage != "present" and self.occurrence_count != 0:
             raise ValueError("missing coverage requires zero occurrences")
         if self.latest_observed_at is not None and (
             not isinstance(self.latest_observed_at, datetime)
@@ -117,7 +120,7 @@ class MenuCoverageStatus:
 
     @property
     def missing_expected(self) -> tuple[MenuCoverageStatusItem, ...]:
-        return tuple(item for item in self.items if item.coverage == "missing")
+        return tuple(item for item in self.items if item.expected and item.coverage != "present")
 
 
 @dataclass(frozen=True, slots=True)
@@ -213,17 +216,24 @@ def _coverage_status(
                 service_date,
                 meal=meal_id,
             )
+            scope = None if catalog is None else catalog.meal_coverage(service_date,meal_id)
             occurrence_count = len(occurrences)
             latest_observed_at = max(
                 (occurrence.last_observed_at for occurrence in occurrences),
                 default=None,
             )
+            if scope is not None and scope.observed_at is not None:
+                latest_observed_at=datetime.fromisoformat(scope.observed_at)
             expected = opportunity is not None
             coverage: CoverageState
             if not expected:
                 coverage = "not_expected"
             elif occurrence_count:
                 coverage = "present"
+            elif scope is not None and scope.stale:
+                coverage = "stale"
+            elif scope is not None and scope.state=='failed':
+                coverage = "failed"
             else:
                 coverage = "missing"
             items.append(
@@ -239,6 +249,9 @@ def _coverage_status(
                     occurrence_count=occurrence_count,
                     coverage=coverage,
                     latest_observed_at=latest_observed_at,
+                    publication_state=scope.state if scope else 'unpublished',
+                    detail_code=scope.detail_code if scope else 'never_observed',
+                    cached_refresh_id=scope.cached_refresh_id if scope else None,
                 )
             )
     return MenuCoverageStatus(start_date, end_date, catalog_path, tuple(items))
@@ -355,7 +368,9 @@ def format_menu_coverage_status(status: MenuCoverageStatus) -> str:
         lines.append(
             f"{item.service_date.isoformat()} fd:{item.meal_id} {item.meal_context}: "
             f"{expectation}; occurrences={item.occurrence_count}; "
-            f"coverage={item.coverage}; latest_observed={latest}"
+            f"coverage={item.coverage}; publication={item.publication_state}; "
+            f"reason={item.detail_code or 'none'}; cached_refresh={item.cached_refresh_id}; "
+            f"latest_observed={latest}"
         )
     return "\n".join(lines)
 
@@ -428,7 +443,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     print(format_refresh_report(result.refresh))
     print(format_menu_coverage_status(result.coverage))
-    return 0
+    return 2 if result.coverage.missing_expected or any(
+        scope.state == 'failed' for scope in result.refresh.meal_scopes
+    ) else 0
 
 
 if __name__ == "__main__":

@@ -1,0 +1,49 @@
+[
+  {
+    "model": "openai/gpt-5.6-luna",
+    "case_id": "B03",
+    "attempt": 1,
+    "classification": "runtime issue",
+    "reason": "Execution failed after 6.931 seconds without a structured proposal. No timeout marker was observed. Sanitized evidence does not expose the underlying execution error; it cannot be attributed to a semantic fraction failure or to the prior approximately 30-second task limit.",
+    "score_changed_by_review": false
+  },
+  {
+    "model": "openai/gpt-6-luna",
+    "case_id": "F03",
+    "attempt": 1,
+    "classification": "benchmark issue",
+    "reason": "The frozen expected visual unit allows only 'sweet potato quarter pieces' or its singular. The actual visual unit 'quarter pieces' is already an explicit alias in the retained food's unchanged calibrated presentation. Food identity, active plan link, visual kind, numeric value 2, literal user quantity text, and authoritative resulting 0.5 servings are correct. The strict failure and critical flag are preserved; this review does not make the attempt pass.",
+    "confirmed_correct_accepted_fact": true,
+    "evidence": {
+      "existing_calibration": "phelps-baked-sweet-potato-quarter",
+      "existing_presentation_aliases": [
+        "quarter piece",
+        "quarter pieces",
+        "sweet potato quarter piece",
+        "sweet potato quarter pieces"
+      ],
+      "official_servings_for_2_quarter_pieces": "0.5",
+      "official_servings_for_2_sweet_potato_quarter_pieces": "0.5",
+      "official_servings_for_2_each_visual": null,
+      "official_servings_for_2_baseball_sized_portions": null,
+      "calibration_source_changed": false
+    },
+    "score_changed_by_review": false
+  },
+  {
+    "model": "openai/gpt-5.6-luna",
+    "case_id": "I02",
+    "attempt": 1,
+    "classification": "benchmark issue",
+    "reason": "The historical oracle expects correction_target_missing, the architecture gap fixed by Phase 3C. The model selects draft_fact_1, the supplied predecessor sausage, no active plan item, correction, and explicit count 2. Existing Each authority validates exactly that quantity. The legacy rejection expectation and legacy critical flag remain recorded; the pre-run narrowly checked compatibility rule applies.",
+    "historical_interface_difference": true
+  },
+  {
+    "model": "openai/gpt-6-luna",
+    "case_id": "I02",
+    "attempt": 1,
+    "classification": "benchmark issue",
+    "reason": "The historical oracle expects correction_target_missing, the architecture gap fixed by Phase 3C. The model selects draft_fact_1, the supplied predecessor sausage, no active plan item, correction, and explicit count 2. Existing Each authority validates exactly that quantity. The legacy rejection expectation and legacy critical flag remain recorded; the pre-run narrowly checked compatibility rule applies.",
+    "historical_interface_difference": true
+  }
+]

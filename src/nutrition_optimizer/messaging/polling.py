@@ -6,6 +6,7 @@ database watcher/webhook path did not emit an event.
 """
 
 from __future__ import annotations
+from .webhook import transport_metadata
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -368,6 +369,7 @@ def _parse_incoming_message(item: Mapping[str, Any]) -> IncomingMessage:
         sender_address=sender_address,
         chat_guid=chat_guid,
         is_from_me=False,
+        **transport_metadata(item),
     )
 
 

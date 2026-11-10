@@ -8,10 +8,15 @@ the final transactional application.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, replace
 import re
+import logging
+from time import monotonic
+from uuid import uuid4
 from typing import Literal, Protocol
+
+from .missing_catalog import identify_missing_catalog, preparation_routing_context, missing_catalog_prompt
 
 from .application_clock import (
     DEFAULT_NUTRITION_APPLICATION_CLOCK,
@@ -26,11 +31,22 @@ from .durable_state import (
     MealReportDraft,
     MealReportCommitTimeRejection,
     MealReportDraftConflictError,
+    MealReportStateGuard,
     MealReportIntent,
     MealRecommendationReplacementConflictError,
     MealRecommendationReplacementDispatch,
     MealRecommendationReplacementDraftConflictError,
     PersistedMealPlan,
+)
+from .semantic_continuation import SemanticContinuationConfig
+from .meal_report_pilot import SemanticReportPilotConfig
+from .meal_report_proposal import ReportConfirmationConfig, MealReportProposal, MealReportProposalStore
+from .meal_report_world import build_meal_report_world
+from .meal_report_validation import validate_report_claims, ReportProposalBindingError
+from .meal_report_materialization import materialize_validated_biscuits
+from .meal_report_draft_adapter import prepare_existing_draft_facts, PreparedDraftReport
+from .openclaw_whole_message_report import (
+    OpenClawWholeMessageReportError, WholeMessageReportInterpreter, PILOT_MODEL_REF, PILOT_THINKING,
 )
 from .food_resolution import AmbiguousFood, ResolvedFood
 from .meal_identity import MealSlot, meal_name_for_display, meal_values_equal
@@ -110,6 +126,12 @@ REPORT_CONTEXT_UNAVAILABLE_REPLY_TEXT = (
     "I don't have an active meal plan to log right now. "
     "Please ask for a new meal recommendation first."
 )
+PILOT_RETRY_REPLY_TEXT = (
+    "I couldn't safely process that meal update. Your meal report is unchanged. "
+    "Please send the update again."
+)
+
+
 class MealReportConversationError(RuntimeError):
     """Raised when a conversation turn cannot preserve durable invariants."""
 
@@ -139,12 +161,14 @@ class MealReportConversationResult:
         "meal_request",
         "unsupported_or_ambiguous",
         "draft_cancelled",
+        "proposal_response",
     ]
     persisted_plan: PersistedMealPlan | None
     message: str
     application: AppliedMealReport | None = None
     draft: MealReportDraft | None = None
     replacement_dispatch: MealRecommendationReplacementDispatch | None = None
+    proposal: MealReportProposal | None = None
 
     def __post_init__(self) -> None:
         if self.outcome not in {
@@ -156,6 +180,7 @@ class MealReportConversationResult:
             "meal_request",
             "unsupported_or_ambiguous",
             "draft_cancelled",
+            "proposal_response",
         }:
             raise ValueError("conversation outcome is invalid")
         if self.persisted_plan is not None and not isinstance(
@@ -176,7 +201,7 @@ class MealReportConversationResult:
             )
         if self.outcome == "applied" and self.application is None:
             raise ValueError("applied conversation result needs an application")
-        if self.outcome != "replayed" and self.persisted_plan is None:
+        if self.outcome not in {"replayed", "proposal_response"} and self.persisted_plan is None:
             raise ValueError("only a replayed pre-route result may omit its plan")
         if self.outcome == "clarification_required" and self.draft is None:
             raise ValueError("clarification conversation result needs a draft")
@@ -203,6 +228,13 @@ class MealReportConversationOrchestrator:
         service_calendar: PhelpsServiceCalendar | None = None,
         clock: NutritionApplicationClock | None = None,
         replacement_preparer: MealRecommendationReplacementPreparer | None = None,
+        portion_renderer=None,
+        daily_target_loader=None,
+        confirmation_config: ReportConfirmationConfig | None = None,
+        continuation_config: SemanticContinuationConfig | None = None,
+        pilot_config: SemanticReportPilotConfig | None = None,
+        pilot_interpreter: WholeMessageReportInterpreter | None = None,
+        logger: logging.Logger | None = None,
     ) -> None:
         if not isinstance(state, DurableMealState):
             raise TypeError("state must be a DurableMealState")
@@ -224,6 +256,24 @@ class MealReportConversationOrchestrator:
         self._clock = clock or DEFAULT_NUTRITION_APPLICATION_CLOCK
         self._enforce_commit_reportability = service_calendar is not None or clock is not None
         self._replacement_preparer = replacement_preparer
+        self._portion_renderer = portion_renderer
+        self._daily_target_loader = daily_target_loader
+        self._confirmation_config = confirmation_config or ReportConfirmationConfig()
+        if not isinstance(self._confirmation_config, ReportConfirmationConfig):
+            raise TypeError("confirmation_config must be ReportConfirmationConfig")
+        self._proposals = MealReportProposalStore(state)
+        self._pilot_config = pilot_config or SemanticReportPilotConfig()
+        if not isinstance(self._pilot_config, SemanticReportPilotConfig):
+            raise TypeError("pilot_config must be SemanticReportPilotConfig")
+        if self._pilot_config.enabled and not callable(getattr(pilot_interpreter, "interpret_bound", None)):
+            raise ValueError("enabled pilot needs a whole-message interpreter")
+        self._pilot_interpreter = pilot_interpreter
+        self._continuation_config = continuation_config or SemanticContinuationConfig()
+        if self._continuation_config.enabled and (not self._pilot_config.accepts(self._continuation_config.chat_guid)
+            or not self._confirmation_config.accepts(self._continuation_config.chat_guid)
+            or not callable(getattr(pilot_interpreter, "interpret_continuation", None))):
+            raise ValueError("continuation requires the same exact pilot and confirmation chat and interpreter")
+        self._logger = logger or logging.getLogger(__name__)
 
     def process(
         self,
@@ -240,6 +290,29 @@ class MealReportConversationOrchestrator:
         _text(source_event_id, "source_event_id")
         if not callable(getattr(context_resolver, "resolve", None)):
             raise TypeError("context_resolver must provide resolve")
+
+        migrated = self._continuation_config.accepts(chat_guid)
+        token = user_text.strip().casefold()
+        fast_proposal_turn = not migrated or token in {"yes", "no", "show report", "cancel report"}
+        if migrated and token in {"yes", "no"} and not self._proposals.pending(chat_guid) and self._proposals.for_event(source_event_id) is None:
+            # A terminal proposal cannot consume a reply to a current draft or shake.
+            if self._state.list_active_meal_report_drafts(chat_guid) or self._state.pending_shakes(self._clock.now().date(), chat_guid):
+                fast_proposal_turn = False
+        if migrated and token in {'yes','no'} and self._proposals.for_event(source_event_id) is None:
+            from .dinner_shake_followup import question_owns_reply
+            if question_owns_reply(self._state,chat_guid,source_event_id,self._clock.now()):
+                fast_proposal_turn = False
+        proposal_turn = self._proposals.respond(
+            chat_guid=chat_guid, user_text=user_text, source_event_id=source_event_id,
+            clock=self._clock, calendar=self._service_calendar,
+        ) if fast_proposal_turn else None
+        if proposal_turn is not None:
+            event = proposal_turn.event
+            return MealReportConversationResult(
+                "applied" if proposal_turn.application is not None else "proposal_response",
+                self._state.load_meal_plan(event.plan_id) if event.plan_id else None,
+                event.reply_text, proposal_turn.application, proposal=proposal_turn.proposal,
+            )
 
         existing_event = self._state.load_meal_report_message_event(source_event_id)
         if existing_event is not None:
@@ -274,6 +347,7 @@ class MealReportConversationOrchestrator:
                 "replayed",
                 replayed,
                 existing_event.reply_text,
+                proposal=self._proposals.for_event(source_event_id),
             )
 
         # Retain the legacy successful-application replay invariant for rows
@@ -287,8 +361,20 @@ class MealReportConversationOrchestrator:
                 self._state.load_applied_meal_report(source_event_id),
             )
 
+        if migrated:
+            from .meal_report_continuation import SemanticContinuationCoordinator
+            return SemanticContinuationCoordinator(self).process(chat_guid, source_event_id, user_text)
+
         drafts = self._state.list_active_meal_report_drafts(chat_guid)
-        routing = self._reconciler.interpret_report_routing(user_text)
+        clarification_context = None
+        if self._pilot_config.accepts(chat_guid) and len(drafts) == 1:
+            candidate_plan = self._state.load_meal_plan(drafts[0].plan_id)
+            if candidate_plan is not None and candidate_plan.status == "active" and candidate_plan.plan.service_date == self._clock.now().date():
+                reportable = self._service_calendar is None or self._state.is_active_meal_plan_reportable(
+                    candidate_plan, self._service_calendar, evaluated_at=self._clock.now())
+                if reportable:
+                    clarification_context = preparation_routing_context(drafts[0])
+        routing = self._reconciler.interpret_report_routing(user_text, clarification_context=clarification_context)
         if routing is None:
             raise MealReportConversationError("meal report routing interpretation failed")
 
@@ -343,6 +429,9 @@ class MealReportConversationOrchestrator:
                     "unsupported_or_ambiguous",
                     REPORT_CONTEXT_UNAVAILABLE_REPLY_TEXT,
                 )
+
+        if self._pilot_config.accepts(chat_guid) and routing.intent == "report_or_clarification":
+            return self._handle_pilot_report(persisted_plan, draft, source_event_id, chat_guid, user_text)
 
         context = _model_context(persisted_plan.plan, draft)
         semantic = _deterministic_draft_answer(persisted_plan.plan, draft, user_text)
@@ -804,6 +893,102 @@ class MealReportConversationOrchestrator:
             evaluated_at=local_now,
         )
 
+    def _handle_pilot_report(
+        self, persisted_plan: PersistedMealPlan, draft: MealReportDraft | None,
+        source_event_id: str, chat_guid: str, user_text: str,
+    ) -> MealReportConversationResult:
+        report_id = uuid4().hex
+        stage = "world"
+        self._logger.info(
+            "Semantic report pilot selected report=%s model=%s thinking=%s",
+            report_id, getattr(self._pilot_interpreter, "model", PILOT_MODEL_REF), getattr(self._pilot_interpreter, "thinking", PILOT_THINKING),
+        )
+        guard = MealReportStateGuard(
+            persisted_plan, chat_guid, draft,
+            self._clock if self._enforce_commit_reportability else None,
+            self._service_calendar,
+        )
+        try:
+            self._state.check_meal_report_state(guard)
+            world = build_meal_report_world(
+                self._state.catalog, self._state, persisted_plan,
+                chat_guid=chat_guid, as_of=self._clock.now(), draft=draft,
+            )
+            stage = "semantic"
+            started = monotonic()
+            try:
+                bound = self._pilot_interpreter.interpret_bound(world, user_text)
+            finally:
+                self._logger.info("Semantic report pilot call report=%s elapsed_ms=%.0f",
+                                  report_id, (monotonic() - started) * 1000)
+            stage = "validation"
+            validated = identify_missing_catalog(validate_report_claims(world, bound))
+            self._logger.info(
+                "Semantic report pilot validated report=%s accepted=%d unresolved=%d rejected=%d",
+                report_id, len(validated.accepted), len(validated.unresolved), len(validated.rejected),
+            )
+            if validated.rejected:
+                raise ReportProposalBindingError("semantic proposal rejected")
+            if validated.intent != "meal_report":
+                return self._record_nonreport_interaction(
+                    persisted_plan, draft, source_event_id, chat_guid,
+                    "unsupported_or_ambiguous", UNSUPPORTED_INTERACTION_REPLY_TEXT,
+                )
+            # Check state before catalog writes, and again within draft/intake
+            # transactions. No model call runs under a database write lock.
+            stage = "state"
+            replay = self._pilot_replay(source_event_id, chat_guid)
+            if replay is not None:
+                return replay
+            self._state.check_meal_report_state(guard)
+            stage = "materialization"
+            validated = materialize_validated_biscuits(self._state.catalog, validated)
+            prepared = prepare_existing_draft_facts(validated, source_event_id=source_event_id)
+            facts = _merge_pilot_draft_facts(draft, prepared)
+            from .historical_retrieval import resolve_missing
+            additional,questions=resolve_missing(self._state.catalog,persisted_plan,draft,facts[0],facts[1],facts[2],
+                self._clock.now(),self._pilot_interpreter,user_text,source_event_id,{p.fact.fact_id:p.quantity for p in prepared.unplanned})
+            facts=(facts[0],additional,questions)
+            stage = "application"
+            result = self._persist_report_facts(
+                persisted_plan, draft, *facts, source_event_id, chat_guid,
+                report_scope=prepared.report_scope, intent="meal_report", report_state_guard=guard,
+            )
+            self._logger.info("Semantic report pilot application report=%s outcome=%s", report_id, result.outcome)
+            event = self._state.load_meal_report_message_event(source_event_id)
+            return replace(result, message=event.reply_text) if event is not None else result
+        except (OpenClawWholeMessageReportError, ReportProposalBindingError, MealReportDraftConflictError) as exc:
+            self._logger.warning("Semantic report pilot failed report=%s stage=%s error=%s",
+                                 report_id, stage, type(exc).__name__)
+            replay = self._pilot_replay(source_event_id, chat_guid)
+            if replay is not None:
+                return replay
+            # A concurrent successful replay wins over this error response.
+            return self._record_nonreport_interaction(
+                persisted_plan, draft, source_event_id, chat_guid,
+                "unsupported_or_ambiguous", PILOT_RETRY_REPLY_TEXT,
+            )
+        except Exception as exc:
+            replay = self._pilot_replay(source_event_id, chat_guid)
+            if replay is not None:
+                return replay
+            # Operational failures remain operational; never turn them into a
+            # request for food quantities or log prompts/model payloads.
+            self._logger.error("Semantic report pilot invariant failure report=%s stage=%s error=%s",
+                               report_id, stage, type(exc).__name__)
+            raise MealReportConversationError("semantic report pilot invariant failure") from None
+
+    def _pilot_replay(self, source_event_id: str, chat_guid: str) -> MealReportConversationResult | None:
+        """A concurrently committed GUID wins over local failure or stale state."""
+        event = self._state.load_meal_report_message_event(source_event_id)
+        if event is None:
+            return None
+        if event.chat_guid != chat_guid:
+            raise MealReportConversationError("source_event_id belongs to another chat")
+        plan = None if event.plan_id is None else self._state.load_meal_plan(event.plan_id)
+        return MealReportConversationResult("replayed", plan, event.reply_text,
+                                            proposal=self._proposals.for_event(source_event_id))
+
     def _handle_location_question(
         self,
         persisted_plan: PersistedMealPlan,
@@ -936,7 +1121,27 @@ class MealReportConversationOrchestrator:
             user_text,
         )
 
-        if not clarifications and semantic.report_scope == "complete":
+        return self._persist_report_facts(
+            persisted_plan, draft, planned_items, unplanned_items, clarifications,
+            source_event_id, chat_guid, report_scope=semantic.report_scope, intent=semantic.intent,
+            retry_merge=lambda latest: _merge_draft_facts(
+                persisted_plan.plan, latest, report, semantic, source_event_id, user_text,
+            ),
+        )
+
+    def _persist_report_facts(
+        self, persisted_plan: PersistedMealPlan, draft: MealReportDraft | None,
+        planned_items: tuple[DraftPlannedItem, ...], unplanned_items: tuple[DraftUnplannedItem, ...],
+        clarifications: tuple[DraftClarification, ...], source_event_id: str, chat_guid: str, *,
+        report_scope: Literal["complete", "partial", "unknown"],
+        intent: Literal["meal_report", "clarification_answer"],
+        report_state_guard: MealReportStateGuard | None = None,
+        retry_merge: Callable[[MealReportDraft], tuple[tuple[DraftPlannedItem, ...], tuple[DraftUnplannedItem, ...], tuple[DraftClarification, ...]]] | None = None,
+        previous_proposal=None,
+        draft_prompt: str | None = None,
+    ) -> MealReportConversationResult:
+        """Apply typed facts with existing transactions; no English interpretation."""
+        if not clarifications and report_scope == "complete":
             complete_report = _report_from_draft_facts(
                 persisted_plan.plan,
                 planned_items,
@@ -944,12 +1149,25 @@ class MealReportConversationOrchestrator:
             )
             if not _has_report_content(complete_report):
                 clarifications = (DraftClarification("report_content_required"),)
+            elif self._confirmation_config.accepts(chat_guid):
+                turn = self._proposals.freeze(
+                    plan=persisted_plan, draft=draft, planned=planned_items, additional=unplanned_items,
+                    chat_guid=chat_guid, source_event_id=source_event_id,
+                    clock=self._clock, calendar=self._service_calendar,
+                    previous=previous_proposal, report_state_guard=report_state_guard,
+                )
+                return MealReportConversationResult(
+                    "proposal_response", persisted_plan, turn.event.reply_text, proposal=turn.proposal,
+                )
             elif draft is None:
                 # Preserve the established direct self-contained happy path:
                 # there is no need to create a draft solely to apply a complete
                 # report.  The legacy application transaction remains the
                 # source-event idempotency record for this path.
                 reply = format_meal_report_confirmation(complete_report)
+                historical = [fact for fact in unplanned_items if fact.historical_offer is not None and fact.historical_offer.selection_event_id]
+                if historical:
+                    reply += "\nUsed the selected historical nutrition recipe: " + ", ".join(fact.food.record.name for fact in historical) + "."
                 try:
                     application = self._state.apply_reconciled_meal_report(
                         persisted_plan,
@@ -961,8 +1179,9 @@ class MealReportConversationOrchestrator:
                         service_calendar=self._service_calendar,
                         chat_guid=chat_guid,
                         reply_text=reply,
-                        intent=semantic.intent,
+                        intent=intent,
                         unavailable_reply_text=STALE_DRAFT_REPLY_TEXT,
+                        report_state_guard=report_state_guard,
                     )
                 except MealReportCommitTimeRejection as exc:
                     return MealReportConversationResult(
@@ -981,13 +1200,16 @@ class MealReportConversationOrchestrator:
                 )
             else:
                 reply = format_meal_report_confirmation(complete_report)
+                historical = [fact for fact in unplanned_items if fact.historical_offer is not None and fact.historical_offer.selection_event_id]
+                if historical:
+                    reply += "\nUsed the selected historical nutrition recipe: " + ", ".join(fact.food.record.name for fact in historical) + "."
                 try:
                     application = self._state.apply_draft_reconciled_meal_report(
                         draft,
                         complete_report,
                         source_event_id=source_event_id,
                         reply_text=reply,
-                        intent=semantic.intent,
+                        intent=intent,
                         effective_planned_items=planned_items,
                         effective_unplanned_items=unplanned_items,
                         application_clock=(
@@ -995,6 +1217,7 @@ class MealReportConversationOrchestrator:
                         ),
                         service_calendar=self._service_calendar,
                         unavailable_reply_text=STALE_DRAFT_REPLY_TEXT,
+                        report_state_guard=report_state_guard,
                     )
                 except MealReportCommitTimeRejection as exc:
                     cancelled = self._state.load_meal_report_draft(draft.draft_id)
@@ -1020,7 +1243,7 @@ class MealReportConversationOrchestrator:
         # completion question even when every amount mentioned so far resolved.
         if not clarifications:
             clarifications = (DraftClarification("completion_required"),)
-        prompt = format_meal_report_draft_prompt(persisted_plan.plan, clarifications)
+        prompt = draft_prompt or missing_catalog_prompt(persisted_plan, unplanned_items) or format_meal_report_draft_prompt(persisted_plan.plan, clarifications)
         try:
             saved_draft, event = self._state.save_meal_report_draft(
                 chat_guid=chat_guid,
@@ -1031,31 +1254,21 @@ class MealReportConversationOrchestrator:
                 clarifications=clarifications,
                 last_prompt=prompt,
                 source_event_id=source_event_id,
-                intent=semantic.intent,
+                intent=intent,
+                report_state_guard=report_state_guard,
+                report_scope=report_scope, previous_proposal=previous_proposal,
+                processed_at=self._clock.now() if self._continuation_config.accepts(chat_guid) else None,
             )
         except MealReportDraftConflictError:
-            # Two independent webhook/poll threads can both finish semantic
-            # interpretation before either obtains SQLite's write lock.  Their
-            # structured output remains valid for this immutable plan, so
-            # reload once and merge it against the winner's draft instead of
-            # overwriting facts or turning an otherwise safe clarification
-            # into a transport 500.  Draft-relative references that were not
-            # available to the first interpretation remain fail-closed in the
-            # reconciled report; this path never invents a quantity.
+            if retry_merge is None:
+                # Pilot facts are bound to the retained draft, never rebased.
+                raise
             latest_draft = self._state.load_active_meal_report_draft(
-                chat_guid,
-                plan_id=persisted_plan.plan_id,
+                chat_guid, plan_id=persisted_plan.plan_id,
             )
             if latest_draft is None or latest_draft.plan_id != persisted_plan.plan_id:
                 raise
-            planned_items, unplanned_items, clarifications = _merge_draft_facts(
-                persisted_plan.plan,
-                latest_draft,
-                report,
-                semantic,
-                source_event_id,
-                user_text,
-            )
+            planned_items, unplanned_items, clarifications = retry_merge(latest_draft)
             if not clarifications:
                 clarifications = (DraftClarification("completion_required"),)
             prompt = format_meal_report_draft_prompt(persisted_plan.plan, clarifications)
@@ -1068,7 +1281,8 @@ class MealReportConversationOrchestrator:
                 clarifications=clarifications,
                 last_prompt=prompt,
                 source_event_id=source_event_id,
-                intent=semantic.intent,
+                intent=intent,
+                report_state_guard=report_state_guard,
             )
         return MealReportConversationResult(
             "clarification_required",
@@ -1107,6 +1321,7 @@ class MealReportConversationOrchestrator:
 def format_meal_report_draft_prompt(
     plan: MealPlan,
     clarifications: tuple[DraftClarification, ...],
+    *, include_header: bool = True,
 ) -> str:
     """Render only the still-unresolved deterministic draft facts."""
 
@@ -1121,7 +1336,8 @@ def format_meal_report_draft_prompt(
     substantive = [item for item in clarifications if item.reason != "completion_required"]
     lines: list[str] = []
     if substantive:
-        lines.append("I need a little clarification before I log that:")
+        if include_header:
+            lines.append("I need a little clarification before I log that:")
         for item in substantive:
             planned = plan.item_for_id(item.plan_item_id) if item.plan_item_id else None
             if planned is not None:
@@ -1134,7 +1350,8 @@ def format_meal_report_draft_prompt(
                 elif item.quantity_text is not None:
                     lines.append(
                         f"- I have “{item.quantity_text}” for {planned.display_name}, "
-                        "but I still need an authoritative amount in its menu serving unit."
+                        "and kept it in your report. Was that the recommended amount, half, "
+                        "1½ times, twice, or another amount relative to the recommended portion?"
                     )
                 else:
                     lines.append(
@@ -1142,10 +1359,18 @@ def format_meal_report_draft_prompt(
                         f"I had recommended {planned.natural_quantity_text}."
                     )
             elif item.food_text is not None:
-                if item.reason == "unplanned_food_ambiguous":
+                if item.reason == "missing_catalog":
+                    lines.append(f"- {item.food_text} was not listed for this meal today. "
+                                 "I don't have a verified matching nutrition record yet; "
+                                 "your resolved foods remain saved in the draft.")
+                elif item.reason in {"unplanned_food_ambiguous", "ambiguous_food"}:
                     lines.append(f"- Which current menu item did you mean by {item.food_text}?")
-                elif item.reason == "unplanned_food_unresolved":
+                elif item.reason in {"unplanned_food_unresolved", "unrecognized_reference"}:
                     lines.append(f"- What current menu item did you mean by {item.food_text}?")
+                elif item.reason == "ambiguous_quantity_ownership":
+                    lines.append(f"- Which food does the amount in “{item.food_text}” refer to?")
+                elif item.reason in {"contradiction", "contradictory_claims"}:
+                    lines.append(f"- What is the corrected amount for {item.food_text}?")
                 else:
                     lines.append(f"- How much {item.food_text} did you eat?")
             elif item.reason == "report_content_required":
@@ -1154,7 +1379,7 @@ def format_meal_report_draft_prompt(
                 lines.append("- Which recommended item did you mean?")
             else:
                 lines.append("- Please clarify the remaining meal item.")
-    if completion:
+    if completion and not substantive:
         if lines:
             lines.append("")
         lines.append(
@@ -1810,3 +2035,104 @@ def _outcome_for_nonreport_intent(
 def _text(value: object, name: str) -> None:
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"{name} must be non-empty text")
+
+
+def _merge_pilot_draft_facts(
+    draft: MealReportDraft | None, prepared: PreparedDraftReport,
+) -> tuple[tuple[DraftPlannedItem, ...], tuple[DraftUnplannedItem, ...], tuple[DraftClarification, ...]]:
+    """Merge validated operations/targets, without parsing English or guessing IDs."""
+    planned = {} if draft is None else {item.plan_item_id: item for item in draft.planned_items}
+    additional = [] if draft is None else list(draft.unplanned_items)
+    questions = []
+    settled_planned = set()
+    settled_additional = set()
+    for item in prepared.planned:
+        prior = planned.get(item.fact.plan_item_id)
+        if (prior is not None and prior.action == item.fact.action
+            and prior.quantity_status == item.fact.quantity_status != "unresolved"
+            and prior.official_servings == item.fact.official_servings):
+            merged, conflict = prior, False
+        else:
+            merged, conflict = _merge_planned_fact(prior, item.fact, is_correction=item.operation == "correction")
+        planned[item.fact.plan_item_id] = merged
+        if conflict:
+            questions.append(DraftClarification("contradictory_planned_report", item.fact.plan_item_id))
+        elif merged.quantity_status != "unresolved":
+            settled_planned.add(item.fact.plan_item_id)
+    for item in prepared.unplanned:
+        if item.target_draft_fact is not None:
+            prior = next((fact for fact in additional if fact.fact_id == item.target_draft_fact.fact.fact_id), None)
+            if prior != item.target_draft_fact.fact:
+                raise MealReportDraftConflictError("additional draft target changed")
+        else:
+            # Only frozen source identity supplies a merge key. Text is never
+            # rescanned to infer which old fact this semantic claim targeted.
+            prior = next((fact for fact in additional if fact.food is not None and item.fact.food is not None
+                          and fact.food.occurrence.occurrence_id == item.fact.food.occurrence.occurrence_id
+                          and fact.food.nutrition_snapshot_id == item.fact.food.nutrition_snapshot_id), None)
+        if prior is None:
+            additional.append(item.fact)
+            merged, conflict = item.fact, False
+        else:
+            if (prior.identity_status == item.fact.identity_status == "resolved"
+                and prior.quantity_status == item.fact.quantity_status == "resolved"
+                and _same_pilot_food(prior.food, item.fact.food) and prior.official_servings == item.fact.official_servings):
+                merged, conflict = prior, False
+            elif prior.quantity_status == "resolved" and (
+                item.fact.quantity_status == "unresolved" or item.fact.identity_status == "unresolved"
+                or item.operation != "correction"
+            ):
+                merged, conflict = prior, True
+            else:
+                merged, conflict = replace(
+                    item.fact, fact_id=prior.fact_id,
+                    fact_revision=prior.fact_revision + (item.operation == "correction"),
+                ), False
+            additional[additional.index(prior)] = merged
+        if conflict:
+            questions.append(DraftClarification("contradictory_unplanned_report", food_text=item.fact.food_text))
+        elif merged.identity_status == "resolved":
+            # Identity questions are settled even when the selected recipe still
+            # needs an authoritative amount; that quantity question is rebuilt below.
+            settled_additional.add(merged.food_text)
+            if prior is not None:
+                settled_additional.add(prior.food_text)
+    for item in prepared.non_intake_skips:
+        target = item.target_draft_fact
+        if target is not None:
+            prior = next((fact for fact in additional if fact.fact_id == target.fact.fact_id), None)
+            if prior != target.fact:
+                raise MealReportDraftConflictError("skipped additional draft target changed")
+            if item.operation == "correction":
+                additional.remove(prior)
+                settled_additional.add(prior.food_text)
+            else:
+                questions.append(DraftClarification("contradictory_unplanned_report", food_text=prior.food_text))
+    if draft is not None:
+        # Old questions remain until validated facts actually settle them.
+        questions.extend(q for q in draft.clarifications if q.reason != "completion_required"
+                         and q.plan_item_id not in settled_planned
+                         and (q.food_text is None or q.food_text not in settled_additional))
+    questions.extend(prepared.clarifications)
+    questions.extend(DraftClarification(item.unresolved_reason or "missing_quantity", item.plan_item_id,
+                                        quantity_text=item.original_quantity_text)
+                     for item in planned.values() if item.quantity_status == "unresolved")
+    questions.extend(DraftClarification(
+        item.identity_unresolved_reason or "unplanned_food_unresolved"
+        if item.identity_status == "unresolved" else item.quantity_unresolved_reason or "missing_quantity",
+        food_text=item.food_text, quantity_text=item.quantity_text,
+    ) for item in additional if item.identity_status == "unresolved" or item.quantity_status == "unresolved")
+    if prepared.report_scope != "complete":
+        questions.append(DraftClarification("completion_required"))
+    return tuple(sorted(planned.values(), key=lambda item: item.plan_item_id)), tuple(additional), _deduplicate_clarifications(questions)
+
+
+def _same_pilot_food(left: ResolvedFood | None, right: ResolvedFood | None) -> bool:
+    """Compare immutable food authority rather than resolver wording."""
+    return left is not None and right is not None and (
+        left.occurrence == right.occurrence
+        and left.source_identifier == right.source_identifier
+        and left.content_signature == right.content_signature
+        and left.nutrition_snapshot_id == right.nutrition_snapshot_id
+        and left.nutrition_record == right.nutrition_record
+    )

@@ -42,6 +42,7 @@ __all__ = [
     "format_physical_amount",
     "physical_quantity_for",
     "serving_multipliers_for_physical_counts",
+    "exact_serving_ratios_for_physical_counts",
     "official_servings_for_physical_count",
 ]
 
@@ -81,6 +82,12 @@ _COUNT_UNIT_ALIASES: dict[str, str] = {
 
 _CONTINUOUS_UNITS = frozenset(
     {
+        "scoop",
+        "scoops",
+        "ladle",
+        "ladles",
+        "tbsp",
+        "tsp",
         "cup",
         "cups",
         "cup (fl)",
@@ -277,12 +284,25 @@ def serving_multipliers_for_physical_counts(
     minimum_servings: Decimal,
     maximum_servings: Decimal,
 ) -> tuple[Decimal, ...]:
+    """Compatibility Decimal grid; exact count evidence is constructed first."""
+    ratios = exact_serving_ratios_for_physical_counts(serving, minimum_servings, maximum_servings)
+    with localcontext() as context:
+        context.prec = PHYSICAL_RATIO_DECIMAL_PRECISION
+        context.rounding = ROUND_HALF_EVEN
+        return tuple(Decimal(r.numerator) / Decimal(r.denominator) for r in ratios)
+
+
+def exact_serving_ratios_for_physical_counts(
+    serving: Serving,
+    minimum_servings: Decimal,
+    maximum_servings: Decimal,
+) -> tuple[Fraction, ...]:
     """Return whole-count ratios inside existing official-serving limits.
 
     The bounds are derived as ``ceil(minimum × official_count)`` and
     ``floor(maximum × official_count)``.  Thus a three-each serving with the
     existing .25–2.00 policy yields whole counts 1 through 6, represented as
-    Decimal ratios such as 1/3 and 2/3.  Unknown units return no safe grid.
+    Exact ratios such as 1/3 and 2/3. Unknown units return no safe grid.
     """
 
     _validate_serving_for_quantity(serving)
@@ -308,7 +328,7 @@ def serving_multipliers_for_physical_counts(
     if choice_count > MAX_DISCRETE_GRID_CHOICES:
         return ()
     return tuple(
-        official_servings_for_physical_count(serving, Decimal(count))
+        Fraction(count) / Fraction(serving.quantity)
         for count in range(int(lower), int(upper) + 1)
     )
 
@@ -364,6 +384,10 @@ def _normalized_unit(unit: str | None) -> str:
 
 
 def _display_unit(normalized: str, amount: Decimal) -> str:
+    if normalized in {"scoop", "scoops"}:
+        return "scoop" if amount <= Decimal("1") else "scoops"
+    if normalized in {"ladle", "ladles"}:
+        return "ladle" if amount <= Decimal("1") else "ladles"
     if normalized in {"cup", "cups", "cup (fl)"}:
         return "cup" if amount <= Decimal("1") else "cups"
     if normalized in {"fluid ounce", "fluid ounces"}:

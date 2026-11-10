@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tests.catalog_plan_fixture import pin_fixture_plan
+
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -10,6 +12,8 @@ import sqlite3
 import unittest
 from unittest.mock import patch
 
+from nutrition_optimizer.application_clock import NutritionApplicationClock
+from nutrition_optimizer.meal_report_proposal import MealReportProposalStore
 from nutrition_optimizer.durable_state import DurableMealState, DraftClarification
 from nutrition_optimizer.fdmealplanner import NutritionCatalogError, OfficialNutritionCatalog
 from nutrition_optimizer.fdmealplanner import catalog as catalog_module
@@ -68,6 +72,7 @@ class ShakeIntakeV14Tests(unittest.TestCase):
         conversation = MealReportConversationOrchestrator(
             self.state,
             MealReportReconciler(ScriptedInterpreter({}), resolver, NaturalPortionInterpreter()),
+            clock=NutritionApplicationClock(lambda:datetime.combine(self.today,NOW.timetz())),
         )
         return ConversationalMealReportMessageHandler(
             self.sender,
@@ -76,6 +81,16 @@ class ShakeIntakeV14Tests(unittest.TestCase):
             ActiveMealPlanContextResolver(self.state, service_date_provider=lambda: self.today),
             shake_state=self.state,
         )
+
+    def _report_and_confirm_shake(self, guid, text):
+        self.handler.handle(self._message(guid,text))
+        store=MealReportProposalStore(self.state)
+        proposal=next(p for p in store.pending(CHAT) if p.payload.get('consumption_kind')=='shake')
+        self.assertEqual(self.state.load_shake(self.today,proposal.payload['shake_slot'])['status'],'pending')
+        with self.catalog._connection:
+            self.catalog._connection.execute('UPDATE meal_report_presentations SET transport_guid=? WHERE proposal_revision_id=?',(guid+'-out',proposal.proposal_revision_id))
+        return self.handler.handle(IncomingMessage(guid+'-approval','yes','sender',CHAT,False,
+            self.handler.conversation_orchestrator._clock.now(),guid+'-out'))
 
     def _message(self, guid: str, text: str) -> IncomingMessage:
         return IncomingMessage(guid, text, "sender", CHAT, False)
@@ -89,7 +104,7 @@ class ShakeIntakeV14Tests(unittest.TestCase):
             local_date, meal,
             (PlannedMealItem(food, Decimal("1"), "one serving"),),
         )
-        saved = self.state.save_meal_plan(plan, meal_slot=slot)
+        saved = self.state.save_meal_plan(pin_fixture_plan(self.state, plan), meal_slot=slot)
         report = ReconciledMealReport(
             plan,
             (ProposedEatenMealItem(plan.items[0], Decimal("1"), "explicit_deterministic", "one serving"),),
@@ -121,8 +136,8 @@ class ShakeIntakeV14Tests(unittest.TestCase):
         self._complete(1, "Eggs")
         self.assertIsNone(self.state.load_active_meal_plan(DAY, 1))
         meal_only = self.state.load_recommendation_ledger(DAY).total_consumed_nutrients
-        self.assertTrue(self.handler.handle(self._message("natural-shake", "I had a shake")))
-        self.assertEqual(self.sender.calls[-1][1], "Logged your breakfast shake.")
+        self.assertTrue(self._report_and_confirm_shake("natural-shake", "I had a shake"))
+        self.assertEqual(self.sender.calls[-1][1], "Confirmed and logged your shake exactly as shown.")
         self.assertEqual(self.state.load_shake(DAY, "breakfast_shake")["status"], "confirmed")
         actual = self.state.load_actual_daily_nutrients(DAY)
         self.assertEqual(actual.calories_kcal - meal_only.calories_kcal, Decimal("580"))
@@ -190,7 +205,7 @@ class ShakeIntakeV14Tests(unittest.TestCase):
         self._complete(1, "Eggs")
         baseline = self.state.load_recommendation_ledger(DAY).balance_against(TARGETS)
         actual_baseline = self.state.load_actual_daily_nutrients(DAY)
-        self.handler.handle(self._message("shake-done", "done"))
+        self._report_and_confirm_shake("shake-done", "done")
         row = self.state.load_shake(DAY, "breakfast_shake")
         self.assertEqual(row["status"], "confirmed")
         self.assertEqual(tuple(row[key] for key in (
@@ -226,8 +241,8 @@ class ShakeIntakeV14Tests(unittest.TestCase):
         self.handler.handle(self._message("ambiguous-done", "done"))
         self.assertEqual(self.sender.calls[-1][1], "Which shake: breakfast or dinner?")
         self.assertEqual(self.state.load_actual_daily_nutrients(DAY), meal_only.consumed)
-        self.handler.handle(self._message("breakfast-done", "breakfast shake done"))
-        self.handler.handle(self._message("dinner-done", "dinner shake done"))
+        self._report_and_confirm_shake("breakfast-done", "breakfast shake done")
+        self._report_and_confirm_shake("dinner-done", "dinner shake done")
         actual = self.state.load_actual_daily_nutrients(DAY)
         self.assertEqual(actual.calories_kcal - meal_only.consumed.calories_kcal, Decimal("1160"))
         self.assertEqual(actual.protein_g - meal_only.consumed.protein_g, Decimal("46"))
@@ -246,7 +261,7 @@ class ShakeIntakeV14Tests(unittest.TestCase):
     def test_unresolved_meal_draft_keeps_bare_done(self) -> None:
         self._complete(1, "Eggs")
         saved = self.state.save_meal_plan(
-            MealPlan(DAY, 2, (self._meal_item(2, "Chicken"),)), meal_slot="lunch"
+            pin_fixture_plan(self.state, MealPlan(DAY, 2, (self._meal_item(2, "Chicken"),))), meal_slot="lunch"
         )
         self.state.save_meal_report_draft(
             chat_guid=CHAT, persisted_plan=saved, current_draft=None,
@@ -263,7 +278,7 @@ class ShakeIntakeV14Tests(unittest.TestCase):
     def test_unresolved_meal_draft_keeps_natural_shake_reply(self) -> None:
         self._complete(1, "Eggs")
         saved = self.state.save_meal_plan(
-            MealPlan(DAY, 2, (self._meal_item(2, "Chicken"),)), meal_slot="lunch"
+            pin_fixture_plan(self.state, MealPlan(DAY, 2, (self._meal_item(2, "Chicken"),))), meal_slot="lunch"
         )
         self.state.save_meal_report_draft(
             chat_guid=CHAT, persisted_plan=saved, current_draft=None,
@@ -282,7 +297,7 @@ class ShakeIntakeV14Tests(unittest.TestCase):
     def test_unresolved_meal_draft_keeps_explicit_shake_reply(self) -> None:
         self._complete(1, "Eggs")
         saved = self.state.save_meal_plan(
-            MealPlan(DAY, 2, (self._meal_item(2, "Chicken"),)), meal_slot="lunch"
+            pin_fixture_plan(self.state, MealPlan(DAY, 2, (self._meal_item(2, "Chicken"),))), meal_slot="lunch"
         )
         self.state.save_meal_report_draft(
             chat_guid=CHAT, persisted_plan=saved, current_draft=None,
@@ -330,7 +345,7 @@ class ShakeIntakeV14Tests(unittest.TestCase):
                 rows,
             )
         self.assertEqual(connection.execute("SELECT count(*) FROM shake_intake").fetchone()[0], 0)
-        self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 14)
+        self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 24)
         self.assertEqual(connection.execute("PRAGMA foreign_key_check").fetchall(), [])
         self.assertEqual(connection.execute("PRAGMA integrity_check").fetchone()[0], "ok")
         self.catalog.close()

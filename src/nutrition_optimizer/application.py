@@ -459,7 +459,7 @@ class MealRecommendationOrchestrator:
         if not isinstance(catalog, OfficialNutritionCatalog):
             raise TypeError("catalog must be an OfficialNutritionCatalog")
         self._catalog = catalog
-        self._state = DurableMealState(catalog)
+        self._state = DurableMealState(catalog, clock=clock)
         self._optimizer = LocalMealOptimizer(catalog)
         # The default remains deterministic for transport-independent callers.
         # A production composition site may inject the narrow reverse-direction
@@ -547,12 +547,14 @@ class MealRecommendationOrchestrator:
             service_date,
             canonical_meal,
         )
-        current_ledger = self._state.load_recommendation_ledger(service_date)
+        selection = self._catalog.select_current_meal(service_date, canonical_meal)
+        current_ledger = self._state.load_optimizer_ledger(service_date,canonical_meal)
         recommendation = self._optimizer.optimize_meal(
             service_date,
             canonical_meal,
             targets,
             current_ledger,
+            selection=selection,
             required_foods=pending_request.requested_foods,
         )
         if pending_request.requested_foods:
@@ -642,12 +644,15 @@ class MealRecommendationOrchestrator:
         prior_identities = {
             _planned_item_source_identity(item) for item in prior_plan.plan.items
         }
+        selection = self._catalog.select_current_meal(service_date, canonical_meal)
         retained_items = tuple(
             _recommended_item_from_planned(item)
             for item in prior_plan.plan.items
             if prior_plan.plan.item_id(item) not in rejected_id_set
+            and selection.generation is not None
+            and self._catalog.generation_contains_occurrence(selection.generation, item.food.occurrence)
         )
-        current_ledger = self._state.load_recommendation_ledger(service_date)
+        current_ledger = self._state.load_optimizer_ledger(service_date,canonical_meal)
 
         if not whole_meal and retained_items:
             residual_ledger = current_ledger
@@ -662,6 +667,7 @@ class MealRecommendationOrchestrator:
                     canonical_meal,
                     targets,
                     residual_ledger,
+                    selection=selection,
                     policy=replace(
                         MealOptimizationPolicy(),
                         max_distinct_foods=remaining_slots,
@@ -698,6 +704,7 @@ class MealRecommendationOrchestrator:
             canonical_meal,
             targets,
             current_ledger,
+            selection=selection,
             excluded_source_identities=rejected_identities,
         )
         wider_identities = {
@@ -762,7 +769,8 @@ class MealRecommendationOrchestrator:
                 "the prior plan is no longer active"
             )
 
-        current_ledger = self._state.load_recommendation_ledger(service_date)
+        selection = self._catalog.select_current_meal(service_date, canonical_meal)
+        current_ledger = self._state.load_optimizer_ledger(service_date,canonical_meal)
         requested_source_identities = {food.source_identity for food in requested}
         prior_identities = {
             _planned_item_source_identity(item) for item in prior_plan.plan.items
@@ -773,9 +781,7 @@ class MealRecommendationOrchestrator:
                 occurrence.source_identifier.value,
                 occurrence.content_signature,
             ): occurrence
-            for occurrence in self._catalog.list_current_meal_occurrences(
-                service_date, meal=canonical_meal,
-            )
+            for occurrence in selection.occurrences
         }
         retained_items = tuple(
             RecommendedMealItem(
@@ -805,6 +811,7 @@ class MealRecommendationOrchestrator:
                     canonical_meal,
                     targets,
                     residual_ledger,
+                    selection=selection,
                     policy=replace(
                         MealOptimizationPolicy(),
                         max_distinct_foods=remaining_slots,
@@ -839,6 +846,7 @@ class MealRecommendationOrchestrator:
             canonical_meal,
             targets,
             current_ledger,
+            selection=selection,
             # A whole-meal request retains none of the old menu identities
             # unless the user explicitly asked for that same authoritative
             # food. A targeted request may reuse non-requested food only in
@@ -887,12 +895,14 @@ class MealRecommendationOrchestrator:
         if not isinstance(targets, DailyTargets):
             raise TypeError("targets must be a DailyTargets")
         self._retire_stale_plans_and_require_current_eligibility(service_date, canonical_meal)
-        current_ledger = self._state.load_recommendation_ledger(service_date)
+        selection = self._catalog.select_current_meal(service_date, canonical_meal)
+        current_ledger = self._state.load_optimizer_ledger(service_date,canonical_meal)
         recommendation = self._optimizer.optimize_meal(
             service_date,
             canonical_meal,
             targets,
             current_ledger,
+            selection=selection,
             required_foods=requested,
         )
         _raise_if_requested_recommendation_unavailable(recommendation, requested)
@@ -925,12 +935,14 @@ class MealRecommendationOrchestrator:
             canonical_meal,
         )
 
-        current_ledger = self._state.load_recommendation_ledger(service_date)
+        selection = self._catalog.select_current_meal(service_date, canonical_meal)
+        current_ledger = self._state.load_optimizer_ledger(service_date,canonical_meal)
         recommendation = self._optimizer.optimize_meal(
             service_date,
             canonical_meal,
             targets,
             current_ledger,
+            selection=selection,
         )
         if not recommendation.is_recommendation:
             raise MealRecommendationUnavailableError(recommendation)
@@ -938,6 +950,8 @@ class MealRecommendationOrchestrator:
         # Rendering and all quantity-chain validation happen before the single
         # durable write.  DurableMealState owns the transactional save itself.
         rendering = render_meal_recommendation(recommendation, self._renderer)
+        from .interaction_observer import observe
+        observe("recommendation", dict(ledger=current_ledger, recommendation=recommendation, rendering=rendering))
         persisted_plan = (
             self._state.save_scheduled_meal_plan(
                 rendering.meal_plan,
@@ -1018,7 +1032,7 @@ class MealReportOrchestrator:
             raise TypeError("service_calendar must be a PhelpsServiceCalendar")
         if clock is not None and not isinstance(clock, NutritionApplicationClock):
             raise TypeError("clock must be a NutritionApplicationClock")
-        self._state = DurableMealState(catalog)
+        self._state = DurableMealState(catalog, clock=clock)
         self._reconciler = reconciler
         self._service_calendar = service_calendar
         self._clock = clock or DEFAULT_NUTRITION_APPLICATION_CLOCK
@@ -1352,6 +1366,7 @@ def _combine_replacement_recommendation(
         projected_balance=residual.projected_balance,
         objective_score=residual.objective_score,
         diagnostics=residual.diagnostics,
+        catalog_generation=residual.catalog_generation,
     )
 
 

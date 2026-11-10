@@ -17,7 +17,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from datetime import datetime
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal
 import re
 from typing import Literal, Protocol, TYPE_CHECKING
 
@@ -47,6 +47,7 @@ __all__ = [
     "SemanticDescriptorDisposition",
     "RecommendedPortionRenderRequest",
     "RecommendedPortionRenderer",
+    "select_deterministic_presentation",
     "RecommendedPortionSemanticResult",
     "RecommendedPortionRendering",
     "RecommendedPortionRenderingError",
@@ -64,7 +65,7 @@ __all__ = [
 
 PortionConfidence = Literal["high", "medium", "low"]
 PresentationPracticality = Literal["practical", "awkward", "unclear"]
-RenderingMethod = Literal["deterministic", "luna"]
+RenderingMethod = Literal["deterministic", "luna", "model"]
 SemanticDescriptorDisposition = Literal[
     "not_requested",
     "deterministic_visual",
@@ -116,6 +117,10 @@ class RecommendedPortionRenderRequest:
     station_name: str | None = None
     source_identifier: SourceIdentifier | None = None
     approved_descriptive_options: tuple[str, ...] = ()
+    content_signature: str | None = None
+    station_concept_id: int | str | None = None
+    ingredients: tuple[str, ...] = ()
+    guidance_request: str | None = None
 
     def __init__(
         self,
@@ -127,6 +132,10 @@ class RecommendedPortionRenderRequest:
         approved_descriptive_options: tuple[str, ...] = (),
         *,
         official_serving: Serving | None = None,
+        content_signature: str | None = None,
+        station_concept_id: int | str | None = None,
+        ingredients: tuple[str, ...] = (),
+        guidance_request: str | None = None,
     ) -> None:
         if official_serving is not None:
             if physical_quantity is not None:
@@ -152,11 +161,15 @@ class RecommendedPortionRenderRequest:
         object.__setattr__(self, "physical_quantity", physical_quantity)
         object.__setattr__(self, "station_name", station_name)
         object.__setattr__(self, "source_identifier", source_identifier)
+        object.__setattr__(self, "content_signature", content_signature)
+        object.__setattr__(self, "station_concept_id", station_concept_id)
         object.__setattr__(
             self,
             "approved_descriptive_options",
             approved_descriptive_options,
         )
+        object.__setattr__(self, "ingredients", tuple(ingredients))
+        object.__setattr__(self, "guidance_request", guidance_request)
         self.__post_init__()
 
     def __post_init__(self) -> None:
@@ -219,6 +232,7 @@ class RecommendedPortionSemanticResult:
     confidence: PortionConfidence = "medium"
     presentation_practicality: PresentationPracticality = "practical"
     reason: str | None = None
+    physical_form: str = "uncertain"
 
     def __post_init__(self) -> None:
         if self.natural_descriptor is not None:
@@ -254,7 +268,7 @@ class RecommendedPortionRendering:
             raise ValueError("confidence is invalid")
         if self.presentation_practicality not in {"practical", "awkward", "unclear"}:
             raise ValueError("presentation_practicality is invalid")
-        if self.rendering_method not in {"deterministic", "luna"}:
+        if self.rendering_method not in {"deterministic", "luna", "model"}:
             raise ValueError("rendering_method is invalid")
         if self.reason is not None:
             _text(self.reason, "reason")
@@ -301,6 +315,7 @@ class RecommendedPortionRenderer:
         semantic_renderer: RecommendedPortionSemanticRenderer | None = None,
         *,
         semantic_matcher: RecommendedPortionSemanticRenderer | None = None,
+        cache=None,
     ) -> None:
         if semantic_renderer is not None and semantic_matcher is not None:
             raise TypeError("provide semantic_renderer or semantic_matcher, not both")
@@ -308,6 +323,11 @@ class RecommendedPortionRenderer:
         if selected is not None and not callable(getattr(selected, "render", None)):
             raise TypeError("semantic_renderer must provide render")
         self._semantic_renderer = selected
+        self._cache = cache
+
+    def with_cache(self, connection):
+        from .presentation_cache import PresentationCache
+        return RecommendedPortionRenderer(self._semantic_renderer, cache=PresentationCache(connection))
 
     def render(
         self,
@@ -318,67 +338,56 @@ class RecommendedPortionRenderer:
         if not isinstance(request, RecommendedPortionRenderRequest):
             raise TypeError("request must be a RecommendedPortionRenderRequest")
 
-        deterministic = _deterministic_render(request)
+        deterministic = select_deterministic_presentation(request)
         if deterministic is None:
             raise RecommendedPortionRenderingUnavailableError(
                 "no safe deterministic recommendation rendering is available"
             )
-        # A calibrated serving-line relationship is an observed, exact Python
-        # fact for this one food identity. It is more practical than the
-        # generic official unit and deliberately bypasses optional AI wording.
-        if deterministic.natural_display_name is not None:
+        if (deterministic.natural_display_name is not None
+                or deterministic.semantic_descriptor_disposition == "deterministic_visual"):
             return deterministic
-        visual = _descriptive_visual_for(request)
-        if visual is not None:
-            return replace(
-                deterministic,
-                natural_quantity_text=visual,
-                confidence="medium",
-                reason="food_aware_visual_approximation",
-                semantic_descriptor_disposition="deterministic_visual",
-            )
         # Count and volume units already have a reliable, concise deterministic
         # representation. Semantic wording remains a bounded enhancement for
         # weight quantities, where a dining hall may expose a useful serving-
         # line descriptor without ever changing the exact physical quantity.
         if (
             self._semantic_renderer is None
-            or not request.physical_quantity.is_weight
-            or not request.approved_descriptive_options
+            or (not request.physical_quantity.is_weight and not request.physical_quantity.is_unknown)
         ):
-            return deterministic
+            return _serving_fallback(deterministic, request) if request.physical_quantity.is_weight or request.physical_quantity.is_unknown else deterministic
 
         try:
-            semantic_result = _coerce_semantic_result(
-                self._semantic_renderer.render(request)
-            )
+            cached = self._cache.get(request, self._semantic_renderer) if self._cache and request.guidance_request is None else None
+            semantic_result = _coerce_semantic_result(cached or self._semantic_renderer.render(request))
             _validate_semantic_rendering(semantic_result, request)
-        except RecommendedPortionRenderingOutputError:
+        except (RecommendedPortionRenderingOutputError, ValueError, TypeError):
             return _semantic_fallback(
-                deterministic,
+                _serving_fallback(deterministic, request),
                 disposition="rejected",
                 reason="semantic_descriptor_rejected",
             )
         except RecommendedPortionRenderingError:
             return _semantic_fallback(
-                deterministic,
+                _serving_fallback(deterministic, request),
                 disposition="unavailable",
                 reason="semantic_descriptor_unavailable",
             )
         except Exception:
             return _semantic_fallback(
-                deterministic,
+                _serving_fallback(deterministic, request),
                 disposition="unavailable",
                 reason="semantic_descriptor_unavailable",
             )
         if semantic_result.natural_descriptor is None:
             return replace(
-                deterministic,
+                _serving_fallback(deterministic, request),
                 confidence=semantic_result.confidence,
                 presentation_practicality=semantic_result.presentation_practicality,
                 reason=semantic_result.reason or "semantic_descriptor_not_useful",
                 semantic_descriptor_disposition="not_useful",
             )
+        if self._cache is not None and request.guidance_request is None:
+            self._cache.put(request, self._semantic_renderer, semantic_result)
         return RecommendedPortionRendering(
             # The descriptor is intentionally the user-facing quantity. The
             # deterministic canonical amount remains below for inspection and
@@ -387,7 +396,7 @@ class RecommendedPortionRenderer:
             natural_display_name=None,
             confidence=semantic_result.confidence,
             presentation_practicality=semantic_result.presentation_practicality,
-            rendering_method="luna",
+            rendering_method="model",
             reason=semantic_result.reason or "accepted_practical_descriptor",
             physical_quantity=request.physical_quantity,
             canonical_quantity_text=deterministic.natural_quantity_text,
@@ -572,8 +581,8 @@ def meal_plan_from_recommendation(
     planned_items = tuple(
         PlannedMealItem(
             food=_resolved_food_for_item(recommendation_item),
-            # This is the only quantity copied into the plan.  It is the
-            # optimizer Decimal, never a value returned by a renderer.
+            # Nutrition uses the optimizer Decimal boundary. The frozen binding
+            # also retains its exact optimizer ratio, never renderer arithmetic.
             recommended_official_servings=recommendation_item.official_servings,
             natural_quantity_text=rendering.natural_quantity_text,
             display_food_name=rendering.natural_display_name,
@@ -585,7 +594,9 @@ def meal_plan_from_recommendation(
             strict=True,
         )
     )
-    return MealPlan(recommendation.service_date, recommendation.meal, planned_items)
+    return MealPlan(recommendation.service_date, recommendation.meal, planned_items,
+                    catalog_generation=recommendation.catalog_generation,
+                    catalog_generation_required=True)
 
 
 def _freeze_rendering(
@@ -594,7 +605,9 @@ def _freeze_rendering(
 ) -> PresentationBinding:
     food = _resolved_food_for_item(item)
     calibration = DEFAULT_PHELPS_PRESENTATION_CALIBRATIONS.find(
-        food.source_identifier, food.nutrition_record.serving)
+        food.source_identifier, food.nutrition_record.serving,
+        content_signature=food.content_signature, station_name=food.occurrence.station_name,
+        station_concept_id=food.occurrence.station_concept_id)
     if rendering.semantic_descriptor_disposition in {"accepted", "deterministic_visual"}:
         kind = PresentationKind.DESCRIPTIVE_ONLY
         calibration = None
@@ -608,7 +621,8 @@ def _freeze_rendering(
     else:
         kind = PresentationKind.EXACT_AUTHORITATIVE
     return freeze_presentation(food, item.official_servings,
-        rendering.natural_quantity_text, kind, calibration)
+        rendering.natural_quantity_text, kind, calibration,
+        exact_official_servings=item.exact_official_servings)
 
 
 def format_meal_message(plan: MealPlan) -> str:
@@ -620,6 +634,10 @@ def format_meal_message(plan: MealPlan) -> str:
     lines = [f"For {meal_name}, get:"]
     for item in plan.items:
         quantity = item.natural_quantity_text.strip()
+        binding = item.presentation_binding
+        if binding is not None and binding.format_version >= 2 and binding.kind == PresentationKind.DESCRIPTIVE_ONLY:
+            lines.append(f"- {item.display_name.casefold()} — {quantity}")
+            continue
         # Accepted practical descriptors are intentionally food-free (for
         # example, "about 2 scoops or 1 ladle"). Add the Python-owned official
         # name here so the message remains self-contained without changing the
@@ -674,6 +692,9 @@ def _render_request_for_item(
         physical_quantity=item.physical_quantity,
         station_name=item.occurrence.station_name,
         source_identifier=item.occurrence.source_identifier,
+        content_signature=item.occurrence.content_signature,
+        station_concept_id=item.occurrence.station_concept_id,
+        ingredients=item.record.ingredients,
     )
 
 
@@ -695,29 +716,6 @@ def _resolved_food_for_item(item: RecommendedMealItem) -> ResolvedFood:
 
 _WORD_TOKEN = re.compile(r"[a-z0-9]+")
 _IDENTITY_STOP_WORDS = frozenset({"a", "an", "and", "of", "or", "the", "to", "with"})
-_SEMANTIC_MEASUREMENT_TERMS = frozenset(
-    {
-        "cup",
-        "cups",
-        "fluid",
-        "ounce",
-        "ounces",
-        "oz",
-        "weight",
-        "tablespoon",
-        "tablespoons",
-        "teaspoon",
-        "teaspoons",
-        "gram",
-        "grams",
-        "kilogram",
-        "kilograms",
-        "milligram",
-        "milligrams",
-        "pound",
-        "pounds",
-    }
-)
 _FORBIDDEN_PRESENTATION_TERMS = frozenset(
     {
         "calorie",
@@ -731,117 +729,16 @@ _FORBIDDEN_PRESENTATION_TERMS = frozenset(
         "protein",
     }
 )
-_PRACTICAL_DESCRIPTOR_UTENSIL_WORDS = frozenset(
-    {
-        "ladle",
-        "ladles",
-        "ladleful",
-        "ladlefuls",
-        "scoop",
-        "scoops",
-        "spoon",
-        "spoons",
-        "spoonful",
-        "spoonfuls",
-    }
-)
-_PRACTICAL_DESCRIPTOR_WORDS = frozenset(
-    {
-        "a",
-        "about",
-        "an",
-        "around",
-        "eight",
-        "five",
-        "four",
-        "full",
-        "generous",
-        "half",
-        "heaping",
-        "ladle",
-        "ladleful",
-        "ladlefuls",
-        "ladles",
-        "large",
-        "level",
-        "light",
-        "medium",
-        "one",
-        "or",
-        "portion",
-        "portions",
-        "roughly",
-        "scoop",
-        "scoops",
-        "serving",
-        "seven",
-        "six",
-        "small",
-        "spoon",
-        "spoonful",
-        "spoonfuls",
-        "spoons",
-        "three",
-        "to",
-        "two",
-    }
-)
-_PRACTICAL_DESCRIPTOR_PREFIXES = frozenset({"about", "around", "roughly"})
-_PRACTICAL_DESCRIPTOR_MAX_LENGTH = 96
-_PRACTICAL_DESCRIPTOR_MAX_NUMBER = 8
+def select_deterministic_presentation(request: RecommendedPortionRenderRequest) -> RecommendedPortionRendering | None:
+    """Format source facts and explicit calibrations; never infer food form."""
+    return _deterministic_render(request)
 
 
-def _descriptive_visual_for(request: RecommendedPortionRenderRequest) -> str | None:
-    """Give familiar weight-based foods a rough, non-reversible serving cue."""
-
-    quantity = request.physical_quantity
-    food_name = " ".join(request.official_food_display_name.casefold().split())
-    if not quantity.is_weight or quantity.unit.casefold().strip() not in {
-        "ounce", "ounces", "ounce cooked weight", "ounces cooked weight",
-    }:
-        return None
-    if not Decimal("2") <= quantity.amount <= Decimal("16"):
-        return None
-    plain_pasta = _is_plain_scoop_pasta(food_name)
-    if _is_composite_food_component(food_name) and not plain_pasta:
-        return None
-    words = set(re.findall(r"[a-z]+", food_name))
-    if not plain_pasta and words & {"soup", "stew", "chowder", "bisque", "mashed", "puree", "pureed",
-                                  "salad", "noodles", "fries", "sauce", "gravy"}:
-        return None
-    if plain_pasta:
-        unit, ounces = "scoop-sized", Decimal("4")
-    elif words & {"egg", "eggs", "scramble", "scrambled"}:
-        unit, ounces = "baseball-sized", Decimal("4")
-    elif words & {"rice", "quinoa", "couscous"}:
-        unit, ounces = "scoop-sized", Decimal("4")
-    elif (
-        words & {"potato", "potatoes", "vegetable", "vegetables", "broccoli",
-                 "carrots", "cauliflower", "zucchini", "mushrooms", "squash",
-                 "sprouts", "hashbrowns"}
-        or {"green", "beans"} <= words
-    ):
-        unit, ounces = "fist-sized", Decimal("4")
-    else:
-        return None
-    portions = int((quantity.amount / ounces).to_integral_value(rounding=ROUND_HALF_UP))
-    noun = "portion" if portions == 1 else "portions"
-    return f"about {portions} {unit} {noun}"
-
-
-def _is_plain_scoop_pasta(food_name: str) -> bool:
-    """Recognize plain pasta names while leaving mixed dishes in source units."""
-
-    if food_name in {"mac and cheese", "macaroni and cheese"}:
-        return True
-    if _is_composite_food_component(food_name):
-        return False
-    words = set(re.findall(r"[a-z]+", food_name))
-    pasta_words = {"pasta", "spaghetti", "noodles", "cavatappi", "penne", "macaroni",
-                   "ramen", "fettuccine", "linguine", "rigatoni", "rotini", "farfalle"}
-    plain_modifiers = {"corn", "dashi", "soba", "rice", "wheat", "whole", "grain",
-                       "gluten", "free", "egg"}
-    return bool(words & pasta_words) and words <= pasta_words | plain_modifiers
+def _serving_fallback(canonical, request):
+    amount = _format_decimal(request.recommended_official_servings)
+    return replace(canonical,
+        natural_quantity_text=f"about {amount} menu serving{'s' if request.recommended_official_servings != 1 else ''} (visual estimate unavailable)",
+        presentation_practicality="unclear", reason="menu_serving_fallback")
 
 
 def _deterministic_render(
@@ -849,10 +746,13 @@ def _deterministic_render(
 ) -> RecommendedPortionRendering | None:
     quantity = request.physical_quantity
     if quantity.is_unknown:
-        return None
+        text = f"{_format_decimal(quantity.official_servings)} menu servings"
+        return RecommendedPortionRendering(text, physical_quantity=quantity, canonical_quantity_text=text)
     calibration = DEFAULT_PHELPS_PRESENTATION_CALIBRATIONS.find(
         request.source_identifier,
         quantity.official_serving,
+        content_signature=request.content_signature, station_name=request.station_name,
+        station_concept_id=request.station_concept_id,
     )
     if calibration is not None:
         calibrated = calibration.render(quantity.official_servings)
@@ -869,6 +769,9 @@ def _deterministic_render(
         )
     food_name = request.official_food_display_name.strip().casefold()
     amount_text = format_physical_amount(quantity)
+    if quantity.unit.casefold().strip() in {"fluid ounce", "fluid ounces", "fl oz"}:
+        cups = quantity.amount / Decimal("8")  # Exact US volume units, never weight density.
+        amount_text = f"{_format_decimal(cups)} {'cup' if cups == 1 else 'cups'}"
     if quantity.is_discrete_count and quantity.count_unit in {"each", "count"}:
         quantity_text = _count_food_text(quantity.amount, food_name)
     elif quantity.is_weight and _is_composite_food_component(food_name):
@@ -891,6 +794,8 @@ def _deterministic_render(
 
 
 def _count_food_text(physical_count: Decimal, food_name: str) -> str:
+    if _is_composite_food_component(food_name):
+        return f"{_format_decimal(physical_count)} × {food_name}"
     singular_food = _singular_food_phrase(food_name)
     number = _format_decimal(physical_count)
     noun = singular_food if physical_count == 1 else _plural_food_phrase(food_name)
@@ -951,14 +856,14 @@ def _validate_final_rendering(
         if (
             rendering.rendering_method != "deterministic"
             or rendering.semantic_descriptor is not None
-            or rendering.natural_quantity_text != _descriptive_visual_for(request)
+            or rendering != select_deterministic_presentation(request)
         ):
             raise RecommendedPortionRenderingOutputError(
                 "recommendation rendering has an invalid visual description"
             )
     elif rendering.semantic_descriptor_disposition == "accepted":
         if (
-            rendering.rendering_method != "luna"
+            rendering.rendering_method not in {"luna", "model"}
             or rendering.semantic_descriptor is None
             or rendering.natural_quantity_text != rendering.semantic_descriptor
             or canonical.natural_display_name is not None
@@ -969,7 +874,7 @@ def _validate_final_rendering(
     elif (
         rendering.rendering_method != "deterministic"
         or rendering.semantic_descriptor is not None
-        or rendering.natural_quantity_text != canonical_text
+        or rendering.natural_quantity_text not in {canonical_text, _serving_fallback(canonical, request).natural_quantity_text}
     ):
         raise RecommendedPortionRenderingOutputError(
             "recommendation rendering replaced canonical physical quantity text"
@@ -983,78 +888,35 @@ def _validate_semantic_rendering(
     semantic_result = _coerce_semantic_result(rendering)
     if semantic_result.natural_descriptor is not None:
         descriptor = semantic_result.natural_descriptor
-        if descriptor not in request.approved_descriptive_options:
-            raise RecommendedPortionRenderingOutputError(
-                "semantic descriptor was not an approved presentation option"
-            )
-        if len(descriptor) > _PRACTICAL_DESCRIPTOR_MAX_LENGTH:
-            raise RecommendedPortionRenderingOutputError(
-                "semantic descriptor is too long"
-            )
-        if re.fullmatch(r"[a-zA-Z0-9\s\-–]+", descriptor) is None:
-            raise RecommendedPortionRenderingOutputError(
-                "semantic descriptor has invalid punctuation"
-            )
-        descriptor_tokens = set(_WORD_TOKEN.findall(descriptor.casefold()))
-        if descriptor_tokens & _SEMANTIC_MEASUREMENT_TERMS:
-            raise RecommendedPortionRenderingOutputError(
-                "semantic descriptor must not replace canonical physical quantity"
-            )
-        if descriptor_tokens & _FORBIDDEN_PRESENTATION_TERMS:
-            raise RecommendedPortionRenderingOutputError(
-                "recommendation semantic renderer returned non-presentation wording"
-            )
-        if semantic_result.confidence == "low" or (
-            semantic_result.presentation_practicality != "practical"
-        ):
-            raise RecommendedPortionRenderingOutputError(
-                "semantic descriptor is not confident and practical"
-            )
-        _validate_practical_descriptor(descriptor, descriptor_tokens)
-
-
-def _validate_practical_descriptor(descriptor: str, descriptor_tokens: set[str]) -> None:
-    """Conservatively accept only a short, food-free serving-line phrase.
-
-    This is intentionally a plausibility screen rather than a claimed
-    scoop-to-weight conversion. The model is allowed to offer one or two
-    recognition options, but it cannot output a full rewritten instruction,
-    a food identity, or a physical/nutrition measurement.
-    """
-
-    tokens_in_order = _WORD_TOKEN.findall(descriptor.casefold())
-    if not tokens_in_order or tokens_in_order[0] not in _PRACTICAL_DESCRIPTOR_PREFIXES:
-        raise RecommendedPortionRenderingOutputError(
-            "semantic descriptor must be an approximate serving-line phrase"
-        )
-    if descriptor_tokens - _PRACTICAL_DESCRIPTOR_WORDS - {
-        token for token in descriptor_tokens if token.isdecimal()
-    }:
-        raise RecommendedPortionRenderingOutputError(
-            "recommendation semantic renderer changed food identity"
-        )
-    numeric_values = [int(token) for token in descriptor_tokens if token.isdecimal()]
-    if any(value <= 0 or value > _PRACTICAL_DESCRIPTOR_MAX_NUMBER for value in numeric_values):
-        raise RecommendedPortionRenderingOutputError(
-            "semantic descriptor has an implausible portion count"
-        )
-    if descriptor_tokens & {"serving", "portion", "portions"} and not (
-        descriptor_tokens & {"spoon", "spoons", "spoonful", "spoonfuls"}
-    ):
-        raise RecommendedPortionRenderingOutputError(
-            "semantic descriptor is not a practical utensil amount"
-        )
-    alternatives = re.split(r"\s+or\s+", descriptor.casefold())
-    if len(alternatives) > 2:
-        raise RecommendedPortionRenderingOutputError(
-            "semantic descriptor has too many alternatives"
-        )
-    for alternative in alternatives:
-        alternative_tokens = set(_WORD_TOKEN.findall(alternative))
-        if not alternative_tokens & _PRACTICAL_DESCRIPTOR_UTENSIL_WORDS:
-            raise RecommendedPortionRenderingOutputError(
-                "semantic descriptor is not a practical utensil amount"
-            )
+        if len(descriptor) > 180 or any(ord(c) < 32 for c in descriptor):
+            raise RecommendedPortionRenderingOutputError("invalid presentation length or controls")
+        tokens = set(_WORD_TOKEN.findall(descriptor.casefold()))
+        # Output-only authority guard. This does not classify foods or parse user intent.
+        if tokens & (_FORBIDDEN_PRESENTATION_TERMS | {"oz", "ounce", "ounces", "gram", "grams", "kg", "lb", "lbs", "pound", "pounds", "kilogram", "kilograms", "equals", "equivalent", "exactly"}):
+            raise RecommendedPortionRenderingOutputError("descriptor asserts numerical authority")
+        if not descriptor.casefold().startswith(("about ", "around ", "roughly ")):
+            raise RecommendedPortionRenderingOutputError("descriptor must visibly be approximate")
+        # Recognize general visual-reference word forms, rather than one exact
+        # spelling per phrase. These are presentation anchors, never food classes
+        # or evidence of a count/weight conversion.
+        anchors = {"palm", "fist", "hand", "scoop", "bowl", "cup", "ladle", "mound",
+                   "piece", "slice", "strip", "spoon", "plate", "tablespoon", "teaspoon",
+                   "finger", "deck", "baseball"}
+        has_anchor = any(token in anchors or any(
+            token.endswith(suffix) and token[:-len(suffix)] in anchors
+            for suffix in ("s", "ful", "fuls", "sized")
+        ) for token in tokens)
+        # Familiar object comparisons are open-ended: e.g. domino-sized. Their
+        # usefulness/form is assessed by the model, not a Python object list.
+        comparisons = re.finditer(r"\b([a-z]+(?:-[a-z]+)*)[- ]sized\b", descriptor.casefold())
+        vague = {"normal", "usual", "regular", "standard", "average", "typical",
+                 "appropriate", "right", "good", "large", "small", "medium", "big",
+                 "tiny", "huge", "portion", "serving", "recommended"}
+        size_comparison = any(set(_WORD_TOKEN.findall(match[1])) - vague for match in comparisons)
+        if not has_anchor and not size_comparison:
+            raise RecommendedPortionRenderingOutputError("descriptor needs a food-free visual amount")
+        if semantic_result.confidence == "low" or semantic_result.presentation_practicality != "practical":
+            raise RecommendedPortionRenderingOutputError("descriptor is not a useful estimate")
 
 
 def _semantic_fallback(

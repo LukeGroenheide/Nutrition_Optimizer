@@ -1,0 +1,33 @@
+{
+  "verified_at": "2026-10-05T19:45:40.160453+00:00",
+  "registered_at": "2026-10-05T19:31:28.417370+00:00",
+  "changed_preexisting_files": [],
+  "production_and_architecture_sources_unchanged": true,
+  "production_configuration_unchanged": true,
+  "historical_phase3b_phase3c_files_unchanged": true,
+  "pre_registered_sources_corpus_worlds_bindings_verified": true,
+  "identical_model_inputs_scoring_reasoning": true,
+  "live_attempts": 52,
+  "typed_proposals": 51,
+  "cross_world_blocks": 51,
+  "offline_tests": {
+    "tests": 819,
+    "new_tests": 8,
+    "passed": true,
+    "duration_seconds": 37.306,
+    "command": ".venv/bin/python -m unittest discover -s tests"
+  },
+  "compile_checks_passed": true,
+  "git_diff_check_passed": true,
+  "production_isolation": {
+    "live_handler_changed": false,
+    "intake_or_draft_writes": false,
+    "messages_sent": false,
+    "shakes_triggered": false,
+    "meals_completed": false,
+    "cutover": false,
+    "deployment": false,
+    "schema_migration": false,
+    "model_configuration_changed": false
+  }
+}

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tests.catalog_plan_fixture import pin_fixture_plan
+
 from datetime import date, datetime, time, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -81,7 +83,7 @@ class MealSlotSchemaTests(unittest.TestCase):
         )
 
     def test_fresh_schema_is_current_and_reopens_without_migration(self) -> None:
-        self.assertEqual(CATALOG_SCHEMA_VERSION, 14)
+        self.assertEqual(CATALOG_SCHEMA_VERSION, 24)
         self.assertEqual(
             self.catalog._connection.execute("PRAGMA user_version").fetchone()[0],
             CATALOG_SCHEMA_VERSION,
@@ -99,7 +101,7 @@ class MealSlotSchemaTests(unittest.TestCase):
 
     def test_scheduled_sunday_brunch_and_normal_slots_persist_provider_identity_separately(self) -> None:
         brunch = self.state.save_scheduled_meal_plan(
-            self._plan(SUNDAY, 2, "Sunday Food"),
+            pin_fixture_plan(self.state, self._plan(SUNDAY, 2, "Sunday Food")),
             meal_slot="brunch",
             plan_id="sunday-brunch",
         )
@@ -118,7 +120,7 @@ class MealSlotSchemaTests(unittest.TestCase):
             (3, "dinner", "Chicken"),
         ):
             saved = self.state.save_meal_plan(
-                self._plan(MONDAY, meal, name), meal_slot=slot, plan_id=f"monday-{slot}"
+                pin_fixture_plan(self.state, self._plan(MONDAY, meal, name)), meal_slot=slot, plan_id=f"monday-{slot}"
             )
             self.assertEqual(saved.meal_slot, slot)
             self.assertEqual(saved.plan.meal, meal)
@@ -126,13 +128,13 @@ class MealSlotSchemaTests(unittest.TestCase):
     def test_lunch_and_brunch_are_distinct_slots_for_the_same_provider_period(self) -> None:
         plan = self._plan(SUNDAY, 2, "Sunday Food")
         lunch = self.state.save_scheduled_meal_plan(
-            plan,
+            pin_fixture_plan(self.state, plan),
             meal_slot="lunch",
             plan_id="explicit-lunch",
             delivery_token="explicit-lunch-token",
         )
         brunch = self.state.save_scheduled_meal_plan(
-            plan,
+            pin_fixture_plan(self.state, plan),
             meal_slot="brunch",
             plan_id="explicit-brunch",
             delivery_token="explicit-brunch-token",
@@ -195,7 +197,7 @@ class MealSlotSchemaTests(unittest.TestCase):
 
     def test_invalid_persisted_slot_fails_closed(self) -> None:
         saved = self.state.save_meal_plan(
-            self._plan(MONDAY, 3, "Chicken"), meal_slot="dinner", plan_id="invalid-slot"
+            pin_fixture_plan(self.state, self._plan(MONDAY, 3, "Chicken")), meal_slot="dinner", plan_id="invalid-slot"
         )
         connection = self.catalog._connection
         connection.execute("PRAGMA ignore_check_constraints = ON")
@@ -210,14 +212,14 @@ class MealSlotSchemaTests(unittest.TestCase):
 
     def test_v9_migration_preserves_ids_intake_draft_dispatch_and_foreign_keys(self) -> None:
         brunch = self.state.save_scheduled_meal_plan(
-            self._plan(SUNDAY, 2, "Sunday Food"),
+            pin_fixture_plan(self.state, self._plan(SUNDAY, 2, "Sunday Food")),
             meal_slot="brunch",
             plan_id="legacy-brunch",
             delivery_token="legacy-delivery-token",
         )
         dinner_plan = self._plan(MONDAY, 3, "Chicken")
         dinner = self.state.save_meal_plan(
-            dinner_plan, meal_slot="dinner", plan_id="legacy-dinner"
+            pin_fixture_plan(self.state, dinner_plan), meal_slot="dinner", plan_id="legacy-dinner"
         )
         report = ReconciledMealReport(
             dinner_plan,
@@ -235,7 +237,7 @@ class MealSlotSchemaTests(unittest.TestCase):
             dinner, report, source_event_id="legacy-intake-event", recorded_at=T1
         )
         breakfast = self.state.save_meal_plan(
-            self._plan(MONDAY, 1, "Eggs"), meal_slot="breakfast", plan_id="legacy-breakfast"
+            pin_fixture_plan(self.state, self._plan(MONDAY, 1, "Eggs")), meal_slot="breakfast", plan_id="legacy-breakfast"
         )
         draft, _ = self.state.save_meal_report_draft(
             chat_guid="chat-guid",
@@ -311,7 +313,7 @@ class MealSlotSchemaTests(unittest.TestCase):
 
     def test_v9_migration_failure_rolls_back_schema_and_version(self) -> None:
         saved = self.state.save_meal_plan(
-            self._plan(MONDAY, 3, "Chicken"), meal_slot="dinner", plan_id="unclassifiable"
+            pin_fixture_plan(self.state, self._plan(MONDAY, 3, "Chicken")), meal_slot="dinner", plan_id="unclassifiable"
         )
         self.catalog.close()
         self._downgrade_to_v9()
@@ -340,6 +342,8 @@ class MealSlotSchemaTests(unittest.TestCase):
         """Rebuild only the three v10 slot-bearing tables in a temporary test DB."""
 
         connection = sqlite3.connect(self.path)
+        from tests.test_meal_report_proposal import as_v15
+        as_v15(connection)
         try:
             connection.execute("PRAGMA foreign_keys = OFF")
             connection.executescript(

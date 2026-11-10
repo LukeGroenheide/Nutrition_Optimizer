@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from tests.catalog_plan_fixture import pin_fixture_plan
+
 from collections import deque
+from contextlib import closing
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
@@ -10,7 +13,7 @@ from hashlib import sha256
 from http.client import HTTPConnection
 import json
 from pathlib import Path
-from shutil import copy2
+import sqlite3
 from tempfile import TemporaryDirectory
 from threading import Barrier, Event, Lock, Thread, get_ident
 import unittest
@@ -499,7 +502,7 @@ class MealWorkflowTransportTests(unittest.TestCase):
         self.assertEqual(sender.calls, [])
 
     def test_happy_path_uses_guid_as_source_event_id_and_advances_cursor_after_reply(self) -> None:
-        plan = self.state.save_meal_plan(self.breakfast_plan(), plan_id="breakfast-active")
+        plan = self.state.save_meal_plan(pin_fixture_plan(self.state, self.breakfast_plan()), plan_id="breakfast-active")
         sender = FakeOutboundSender()
         handler, interpreter = self.report_handler(
             semantic(
@@ -566,7 +569,7 @@ class MealWorkflowTransportTests(unittest.TestCase):
         )
 
     def test_durable_guid_replay_is_safe_after_the_recent_guid_cache_is_lost(self) -> None:
-        self.state.save_meal_plan(self.breakfast_plan())
+        self.state.save_meal_plan(pin_fixture_plan(self.state, self.breakfast_plan()))
         sender = FakeOutboundSender()
         handler, interpreter = self.report_handler(
             semantic(
@@ -595,7 +598,7 @@ class MealWorkflowTransportTests(unittest.TestCase):
         )
 
     def test_application_success_then_confirmation_failure_replays_without_duplicate_intake(self) -> None:
-        self.state.save_meal_plan(self.breakfast_plan())
+        self.state.save_meal_plan(pin_fixture_plan(self.state, self.breakfast_plan()))
         sender = FakeOutboundSender(failure=RuntimeError("transport unavailable"))
         handler, interpreter = self.report_handler(
             semantic(
@@ -646,7 +649,7 @@ class MealWorkflowTransportTests(unittest.TestCase):
         )
 
     def test_clarification_sends_application_text_without_persisting_intake(self) -> None:
-        saved = self.state.save_meal_plan(self.breakfast_plan())
+        saved = self.state.save_meal_plan(pin_fixture_plan(self.state, self.breakfast_plan()))
         sender = FakeOutboundSender()
         handler, interpreter = self.report_handler(
             semantic(
@@ -677,8 +680,8 @@ class MealWorkflowTransportTests(unittest.TestCase):
         self.assertEqual(no_plan_interpreter.calls, [])
         self.assertEqual(self.application_count(), 0)
 
-        self.state.save_meal_plan(self.breakfast_plan())
-        self.state.save_meal_plan(self.lunch_plan())
+        self.state.save_meal_plan(pin_fixture_plan(self.state, self.breakfast_plan()))
+        self.state.save_meal_plan(pin_fixture_plan(self.state, self.lunch_plan()))
         ambiguous_sender = FakeOutboundSender()
         ambiguous_handler, ambiguous_interpreter = self.report_handler(semantic(), ambiguous_sender)
 
@@ -695,7 +698,7 @@ class MealWorkflowTransportTests(unittest.TestCase):
         self.assertEqual(self.application_count(), 0)
 
     def test_active_plan_from_another_service_date_is_not_a_context_fallback(self) -> None:
-        self.state.save_meal_plan(self.breakfast_plan())
+        self.state.save_meal_plan(pin_fixture_plan(self.state, self.breakfast_plan()))
         sender = FakeOutboundSender()
         interpreter = FakeMealReportSemanticInterpreter(semantic())
         handler = MealReportMessageHandler(
@@ -722,7 +725,7 @@ class MealWorkflowTransportTests(unittest.TestCase):
         self.assertEqual(self.application_count(), 0)
 
     def test_filtering_rejects_self_unrelated_non_text_and_guidless_messages(self) -> None:
-        self.state.save_meal_plan(self.breakfast_plan())
+        self.state.save_meal_plan(pin_fixture_plan(self.state, self.breakfast_plan()))
         sender = FakeOutboundSender()
         handler, interpreter = self.report_handler(semantic(), sender)
 
@@ -780,7 +783,7 @@ class MessageScopedMealReportRuntimeTests(unittest.TestCase):
                 (PlannedMealItem(resolved, Decimal("1"), "two eggs"),),
             )
             self.persisted_plan = DurableMealState(catalog).save_meal_plan(
-                plan,
+                pin_fixture_plan(DurableMealState(catalog), plan),
                 plan_id="threaded-breakfast-plan",
             )
 
@@ -1055,23 +1058,65 @@ class MessageScopedMealReportRuntimeTests(unittest.TestCase):
         self._assert_closed_in_creator_threads(factory)
 
 
+class MenuCatalogFixtureTests(unittest.TestCase):
+    def test_retained_proposal_graph_is_not_imported_or_deleted(self) -> None:
+        from tests.test_reportable_quantity import QuantityFixture
+        from tests.test_semantic_continuity import quantity
+        from tests.test_meal_report_world import CHAT
+
+        fixture = QuantityFixture()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        fixture.save("Whole Rolls")
+        amount = quantity("count", "3", None, "three rolls")
+        fixture.output("Whole Rolls", amount, scope="partial")
+        fixture.send("three rolls", "fixture-partial")
+        fixture.output("Whole Rolls", amount, existing=True, operation="correction")
+        fixture.send("three rolls, complete", "fixture-complete")
+        self.assertIsNotNone(fixture.store.pending(CHAT)[0].draft_id)
+        source = fixture.f.catalog
+        before = list(source._connection.iterdump())
+        with TemporaryDirectory() as directory:
+            destination = Path(directory) / "menu.sqlite3"
+            copy_menu = IsolatedPhelpsBlueBubblesIntegrationTests._copy_menu_catalog
+            copy_menu(source.path, destination)
+            with OfficialNutritionCatalog(destination) as target:
+                for table in ("nutrition_snapshots", "nutrition_snapshot_dietary_fiber",
+                              "fd_refresh_runs", "fd_menu_occurrences", "fd_refresh_occurrences",
+                              "fd_meal_coverage"):
+                    original = [tuple(row) for row in source._connection.execute(f'SELECT * FROM "{table}"')]
+                    copied = [tuple(row) for row in target._connection.execute(f'SELECT * FROM "{table}"')]
+                    self.assertCountEqual(copied, original)
+                for table in ("meal_plans", "meal_report_drafts", "meal_report_proposals",
+                              "meal_report_presentations", "confirmation_ingress", "accepted_intake_entries"):
+                    self.assertEqual(target._connection.execute(f'SELECT count(*) FROM "{table}"').fetchone()[0], 0)
+                self.assertEqual(target._connection.execute("PRAGMA foreign_keys").fetchone()[0], 1)
+                self.assertEqual(target._connection.execute("PRAGMA foreign_key_check").fetchall(), [])
+                triggers = "SELECT name, sql FROM sqlite_master WHERE type='trigger' ORDER BY name"
+                self.assertEqual(target._connection.execute(triggers).fetchall(), source._connection.execute(triggers).fetchall())
+                with self.assertRaises(sqlite3.IntegrityError), target._connection:
+                    target._connection.execute("INSERT INTO fd_refresh_occurrences VALUES (-1, -1)")
+            for existing in (source.path, destination):
+                with self.assertRaisesRegex(AssertionError, "new isolated database"):
+                    copy_menu(source.path, existing)
+        self.assertEqual(list(source._connection.iterdump()), before)
+
+
 @unittest.skipUnless(PRODUCTION_CATALOG_PATH.is_file(), "requires the local Phelps SQLite catalog")
 class IsolatedPhelpsBlueBubblesIntegrationTests(unittest.TestCase):
-    """Exercise the deployed catalog only through an isolated filesystem copy."""
+    """Exercise copied menu authority with fresh, test-owned application state."""
 
     def test_real_phelps_breakfast_to_adaptive_lunch_never_mutates_production_catalog(self) -> None:
         before_hash = sha256(PRODUCTION_CATALOG_PATH.read_bytes()).hexdigest()
         with TemporaryDirectory() as directory:
             working_path = Path(directory) / "nutrition.sqlite3"
             baseline_path = Path(directory) / "baseline.sqlite3"
-            copy2(PRODUCTION_CATALOG_PATH, working_path)
-            copy2(PRODUCTION_CATALOG_PATH, baseline_path)
+            self._copy_menu_catalog(PRODUCTION_CATALOG_PATH, working_path)
+            self._copy_menu_catalog(working_path, baseline_path)
 
             with OfficialNutritionCatalog(working_path) as catalog, OfficialNutritionCatalog(
                 baseline_path
             ) as baseline_catalog:
-                self._clear_application_state(catalog)
-                self._clear_application_state(baseline_catalog)
                 service_date = self._date_with_real_breakfast_and_lunch(catalog)
                 targets = load_production_daily_targets(production_target_environment())
 
@@ -1147,6 +1192,9 @@ class IsolatedPhelpsBlueBubblesIntegrationTests(unittest.TestCase):
                 )
                 self.assertGreater(len(adaptive_lunch.current_ledger.entries), 0)
                 self.assertEqual(baseline_lunch.current_ledger.entries, ())
+                for database in (catalog, baseline_catalog):
+                    self.assertEqual(database._connection.execute("PRAGMA foreign_keys").fetchone()[0], 1)
+                    self.assertEqual(database._connection.execute("PRAGMA foreign_key_check").fetchall(), [])
 
         self.assertEqual(
             sha256(PRODUCTION_CATALOG_PATH.read_bytes()).hexdigest(),
@@ -1154,25 +1202,36 @@ class IsolatedPhelpsBlueBubblesIntegrationTests(unittest.TestCase):
         )
 
     @staticmethod
-    def _clear_application_state(catalog: OfficialNutritionCatalog) -> None:
-        with catalog._connection:
-            catalog._connection.execute("DELETE FROM meal_report_message_events")
-            catalog._connection.execute("DELETE FROM meal_report_draft_clarifications")
-            catalog._connection.execute("DELETE FROM meal_report_draft_unplanned_items")
-            catalog._connection.execute("DELETE FROM meal_report_draft_planned_items")
-            catalog._connection.execute("DELETE FROM meal_report_drafts")
-            catalog._connection.execute("DELETE FROM meal_recommendation_replacement_rejections")
-            catalog._connection.execute("DELETE FROM meal_recommendation_replacement_requested_foods")
-            catalog._connection.execute("DELETE FROM meal_recommendation_replacements")
-            catalog._connection.execute("DELETE FROM immediate_meal_request_requested_foods")
-            catalog._connection.execute("DELETE FROM immediate_meal_request_dispatches")
-            catalog._connection.execute("DELETE FROM pending_meal_request_foods")
-            catalog._connection.execute("DELETE FROM pending_meal_requests")
-            catalog._connection.execute("DELETE FROM scheduled_recommendation_dispatches")
-            catalog._connection.execute("DELETE FROM accepted_intake_entries")
-            catalog._connection.execute("DELETE FROM meal_report_applications")
-            catalog._connection.execute("DELETE FROM meal_plan_items")
-            catalog._connection.execute("DELETE FROM meal_plans")
+    def _copy_menu_catalog(source: Path, destination: Path) -> None:
+        # Never import business history just to delete it. Proposals and their
+        # evidence are retained by design; this scenario owns only its new meals.
+        if destination.exists() or source.resolve() == destination.resolve():
+            raise AssertionError("menu fixture requires a new isolated database")
+        tables = (
+            "nutrition_snapshots",
+            "nutrition_snapshot_dietary_fiber",
+            "fd_refresh_runs",
+            "fd_menu_occurrences",
+            "fd_refresh_occurrences",
+        )
+        with closing(sqlite3.connect(source.resolve().as_uri() + "?mode=ro", uri=True)) as original:
+            original.execute("BEGIN")  # One consistent view, including refresh membership.
+            with OfficialNutritionCatalog(destination) as catalog, catalog._connection as target:
+                for table in tables:
+                    columns = [row[1] for row in original.execute(f'PRAGMA table_info("{table}")')]
+                    if not columns:
+                        raise AssertionError(f"menu fixture is missing {table}")
+                    names = ",".join('"' + name + '"' for name in columns)
+                    placeholders = ",".join("?" for _ in columns)
+                    rows = original.execute(f'SELECT {names} FROM "{table}"').fetchall()
+                    target.executemany(f'INSERT INTO "{table}" ({names}) VALUES ({placeholders})', rows)
+                if original.execute("SELECT 1 FROM sqlite_master WHERE name='fd_meal_coverage'").fetchone():
+                    target.executemany("INSERT INTO fd_meal_coverage VALUES (?,?,?,?,?)", original.execute("SELECT * FROM fd_meal_coverage").fetchall())
+                else:
+                    from nutrition_optimizer.fdmealplanner.meal_coverage import backfill_legacy_coverage
+                    backfill_legacy_coverage(target)
+                if target.execute("PRAGMA foreign_key_check").fetchall():
+                    raise AssertionError("menu fixture has invalid foreign keys")
 
     @staticmethod
     def _date_with_real_breakfast_and_lunch(catalog: OfficialNutritionCatalog) -> date:
@@ -1191,7 +1250,7 @@ class IsolatedPhelpsBlueBubblesIntegrationTests(unittest.TestCase):
             """
         ).fetchone()
         if row is None:
-            raise unittest.SkipTest("local Phelps catalog has no date with breakfast and lunch")
+            raise AssertionError("local Phelps catalog has no date with breakfast and lunch")
         return date.fromisoformat(str(row[0]))
 
 

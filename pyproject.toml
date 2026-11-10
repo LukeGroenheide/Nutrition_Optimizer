@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "nutrition-optimizer"
 version = "0.1.0"
-description = "Personal dining recommendation and meal reporting system."
+description = "Personal nutrition optimizer menu-ingestion foundation."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

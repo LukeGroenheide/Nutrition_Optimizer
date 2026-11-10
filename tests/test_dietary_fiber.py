@@ -151,7 +151,7 @@ class FiberCatalogTests(unittest.TestCase):
         catalog._connection.execute("PRAGMA user_version = 3")
         catalog._connection.commit(); catalog.close()
         catalog = OfficialNutritionCatalog(catalog.path); self.addCleanup(catalog.close)
-        self.assertEqual(CATALOG_SCHEMA_VERSION, 14)
+        self.assertEqual(CATALOG_SCHEMA_VERSION, 24)
         self.assertEqual(catalog.snapshot_count, snapshot_count)
         self.assertEqual(
             catalog._connection.execute("SELECT COUNT(*) FROM fd_menu_occurrences").fetchone()[0],

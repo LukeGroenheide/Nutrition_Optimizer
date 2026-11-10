@@ -26,7 +26,7 @@ def openclaw_envelope(
     payload: object,
     *,
     provider: str = "openai",
-    model: str = "gpt-5.6-luna",
+    model: str = "gpt-6-luna",
 ) -> dict[str, object]:
     return {
         "ok": True,
@@ -126,7 +126,7 @@ class OpenClawFoodSemanticMatcherTests(unittest.TestCase):
         args = params["args"]
         self.assertIsInstance(args, dict)
         self.assertEqual(args["provider"], "openai")
-        self.assertEqual(args["model"], "openai/gpt-5.6-luna")
+        self.assertEqual(args["model"], "openai/gpt-6-luna")
         self.assertEqual(args["thinking"], "high")
         schema = args["schema"]
         self.assertIsInstance(schema, dict)

@@ -5,9 +5,8 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-User=nutrition-optimizer
-WorkingDirectory=/opt/nutrition-optimizer
-Environment=PYTHONPATH=/opt/nutrition-optimizer/src
-Environment=PATH=/opt/nutrition-optimizer/.venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
+User=luke
+WorkingDirectory=/home/luke/Nutrition_Optimizer
+Environment=PYTHONPATH=/home/luke/Nutrition_Optimizer/src
 # This maintenance boundary has no BlueBubbles, OpenClaw, or target settings.
-ExecStart=/usr/bin/env python3 -m nutrition_optimizer.fdmealplanner.menu_cache refresh-menu-cache
+ExecStart=/home/luke/Nutrition_Optimizer/.venv/bin/python -m nutrition_optimizer.fdmealplanner.menu_cache refresh-menu-cache

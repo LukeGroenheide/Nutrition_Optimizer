@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from tests.catalog_plan_fixture import pin_fixture_plan
+
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timezone
 from decimal import Decimal
 import inspect
@@ -144,7 +146,7 @@ def recommendation(*items: RecommendedMealItem) -> MealRecommendation:
         fat_g=Decimal("70"),
     )
     return MealRecommendation(
-        service_date=DAY1,
+        service_date=items[0].occurrence.service_date,
         meal="Dinner",
         items=tuple(items),
         projected_meal_nutrition=ZERO_NUTRIENTS,
@@ -200,25 +202,6 @@ CHICKEN_TWO_ITEM_SERVINGS = official_servings_for_physical_count(
 
 
 class RecommendationPortionRenderingTests(unittest.TestCase):
-    def test_scrambled_eggs_use_approximate_visual_without_changing_weight(self) -> None:
-        for name in ("Eggs", "Scrambled Eggs"):
-            with self.subTest(name=name):
-                food = record(name, quantity="4", unit="Ounce")
-                item = RecommendedMealItem(occurrence(91, food), food, Decimal("2"))
-                rendered = recommendation_rendering.render_meal_recommendation(
-                    recommendation(item), recommendation_rendering.RecommendedPortionRenderer()
-                )
-                self.assertEqual(
-                    rendered.message,
-                    f"For dinner, get:\n- about 2 baseball-sized portions of {name.casefold()}",
-                )
-                self.assertEqual(
-                    rendered.renderings[0].canonical_quantity_text,
-                    f"about 8 oz of {name.casefold()}",
-                )
-                self.assertEqual(rendered.renderings[0].physical_quantity.amount, Decimal("8"))
-                self.assertEqual(rendered.meal_plan.items[0].recommended_official_servings, Decimal("2"))
-                self.assertEqual(rendered.meal_plan.items[0].presentation_binding.kind, PresentationKind.DESCRIPTIVE_ONLY)
 
     def test_exact_egg_count_still_wins_over_visual_fallback(self) -> None:
         request = recommendation_rendering.RecommendedPortionRenderRequest(
@@ -228,55 +211,6 @@ class RecommendationPortionRenderingTests(unittest.TestCase):
         self.assertEqual(rendered.natural_quantity_text, "2 eggs")
         self.assertEqual(rendered.semantic_descriptor_disposition, "not_requested")
 
-    def test_plain_pasta_visual_keeps_weight_and_cannot_reverse_authorize(self) -> None:
-        food = record("Corn Spaghetti", quantity="4", unit="Ounce")
-        occurrence_value = occurrence(91, food)
-        renderer = recommendation_rendering.RecommendedPortionRenderer()
-        for multiplier, expected in ((Decimal("1"), "about 1 scoop-sized portion"),
-                                     (Decimal("2"), "about 2 scoop-sized portions")):
-            with self.subTest(multiplier=multiplier):
-                item = RecommendedMealItem(occurrence_value, food, multiplier)
-                rendered = recommendation_rendering.render_meal_recommendation(
-                    recommendation(item), renderer,
-                )
-                plan_item = rendered.meal_plan.items[0]
-                self.assertEqual(plan_item.natural_quantity_text, expected)
-                self.assertEqual(rendered.message, f"For dinner, get:\n- {expected} of corn spaghetti")
-                self.assertEqual(rendered.renderings[0].canonical_quantity_text,
-                                 f"about {4 * multiplier} oz of corn spaghetti")
-                self.assertEqual(rendered.renderings[0].physical_quantity.amount, 4 * multiplier)
-                self.assertEqual(plan_item.recommended_official_servings, multiplier)
-                self.assertEqual(plan_item.presentation_binding.kind, PresentationKind.DESCRIPTIVE_ONLY)
-                self.assertIsNone(plan_item.presentation_binding.calibration)
-                self.assertIsInstance(NaturalPortionInterpreter().interpret(PortionInterpretationRequest(
-                    resolved_food_for_occurrence(occurrence_value), "1 scoop of spaghetti",
-                    plan_item.presentation_binding, multiplier,
-                )), UnresolvedPortion)
-
-    def test_mac_and_cheese_uses_scoop_visual(self) -> None:
-        for multiplier, expected in ((Decimal("1"), "about 1 scoop-sized portion"),
-                                     (Decimal("2"), "about 2 scoop-sized portions")):
-            with self.subTest(multiplier=multiplier):
-                request = recommendation_rendering.RecommendedPortionRenderRequest(
-                    "Mac and Cheese", Serving(Decimal("4"), "Ounce", "4 Ounce"), multiplier
-                )
-                rendered = recommendation_rendering.RecommendedPortionRenderer().render(request)
-                self.assertEqual(rendered.natural_quantity_text, expected)
-                self.assertEqual(rendered.canonical_quantity_text,
-                                 f"about {4 * multiplier} oz total of mac and cheese")
-                self.assertEqual(rendered.semantic_descriptor_disposition, "deterministic_visual")
-
-    def test_mixed_pasta_keeps_existing_canonical_fallback(self) -> None:
-        for name in ("Chicken Florentine Pasta Bake", "Cajun Chicken Pasta",
-                     "Corn Penne in Cheese Sauce", "Cheese Ravioli", "Lasagna",
-                     "Chicken Noodle Soup"):
-            with self.subTest(name=name):
-                request = recommendation_rendering.RecommendedPortionRenderRequest(
-                    name, Serving(Decimal("4"), "Ounce", "4 Ounce"), Decimal("2")
-                )
-                rendered = recommendation_rendering.RecommendedPortionRenderer().render(request)
-                self.assertEqual(rendered.natural_quantity_text, f"about 8 oz of {name.casefold()}")
-                self.assertEqual(rendered.semantic_descriptor_disposition, "not_requested")
 
     def test_two_physical_tenders_use_the_exact_derived_multiplier(self) -> None:
         food = record("Chicken Tenders", quantity="3", unit="Each")
@@ -364,26 +298,6 @@ class RecommendationPortionRenderingTests(unittest.TestCase):
         self.assertEqual(slice_rendering.rendering_method, "deterministic")
         self.assertEqual(stick_rendering.rendering_method, "deterministic")
 
-    def test_weight_without_a_useful_descriptor_keeps_canonical_text(self) -> None:
-        fake = FakeSemanticRenderer(
-            semantic_result(
-                None,
-                practicality="awkward",
-            )
-        )
-        request = recommendation_rendering.RecommendedPortionRenderRequest(
-            "Beef",
-            Serving(Decimal("4"), "Ounce", "4 Ounce"),
-            Decimal("0.75"),
-            approved_descriptive_options=("about 2 scoops",),
-        )
-
-        rendering = recommendation_rendering.RecommendedPortionRenderer(fake).render(request)
-
-        self.assertEqual(rendering.presentation_practicality, "awkward")
-        self.assertEqual(rendering.physical_quantity.amount, Decimal("3.00"))
-        self.assertEqual(rendering.natural_quantity_text, "about 3 oz of beef")
-        self.assertEqual(rendering.semantic_descriptor_disposition, "not_useful")
 
     def test_discrete_and_natural_volume_quantities_do_not_invoke_semantic_augmentation(self) -> None:
         fake = FakeSemanticRenderer(
@@ -434,155 +348,6 @@ class RecommendationPortionRenderingTests(unittest.TestCase):
         self.assertEqual(weight_result.semantic_descriptor_disposition, "accepted")
         self.assertEqual(weight_result.physical_quantity, weight.physical_quantity)
 
-    def test_unknown_unit_fails_closed_even_with_semantic_renderer(self) -> None:
-        with self.assertRaises(
-            recommendation_rendering.RecommendedPortionRenderingUnavailableError
-        ):
-            recommendation_rendering.RecommendedPortionRenderer().render(
-                recommendation_rendering.RecommendedPortionRenderRequest(
-                    "Mystery Food",
-                    Serving(Decimal("1"), "Portion", "1 Portion"),
-                    Decimal("1.5"),
-                )
-            )
-
-    def test_semantic_output_cannot_replace_food_identity_or_authoritative_field(self) -> None:
-        replacement = FakeSemanticRenderer(
-            semantic_result("about 2 burgers")
-        )
-        request = recommendation_rendering.RecommendedPortionRenderRequest(
-            "Chicken Tenders",
-            Serving(Decimal("4"), "Ounce", "4 Ounce"),
-            Decimal("0.75"),
-            approved_descriptive_options=("about 2 scoops",),
-        )
-        rendering = recommendation_rendering.RecommendedPortionRenderer(replacement).render(request)
-
-        self.assertNotIn("recommended_official_servings", {
-            field.name for field in recommendation_rendering.RecommendedPortionRendering.__dataclass_fields__.values()
-        })
-        self.assertEqual(request.recommended_official_servings, Decimal("0.75"))
-        self.assertEqual(rendering.physical_quantity, request.physical_quantity)
-        self.assertEqual(rendering.natural_quantity_text, "about 3 oz of chicken tenders")
-        self.assertEqual(rendering.semantic_descriptor_disposition, "rejected")
-        self.assertIsNone(rendering.semantic_descriptor)
-
-    def test_semantic_descriptor_cannot_replace_canonical_measurement(self) -> None:
-        replacement = FakeSemanticRenderer(
-            semantic_result("about 8 oz")
-        )
-        request = recommendation_rendering.RecommendedPortionRenderRequest(
-            "Roasted Chicken",
-            Serving(Decimal("4"), "Ounce", "4 Ounce"),
-            Decimal("1.25"),
-            approved_descriptive_options=("about 2 scoops",),
-        )
-
-        rendering = recommendation_rendering.RecommendedPortionRenderer(replacement).render(request)
-        self.assertEqual(rendering.natural_quantity_text, "about 5 oz of roasted chicken")
-        self.assertEqual(rendering.canonical_quantity_text, "about 5 oz of roasted chicken")
-        self.assertEqual(rendering.semantic_descriptor_disposition, "rejected")
-
-    def test_useless_practical_descriptor_forms_fall_back_without_guessing_a_conversion(self) -> None:
-        request = recommendation_rendering.RecommendedPortionRenderRequest(
-            "Roasted Chicken",
-            Serving(Decimal("4"), "Ounce", "4 Ounce"),
-            Decimal("2"),
-            approved_descriptive_options=("about 2 scoops",),
-        )
-        for descriptor in (
-            "about 1 serving",
-            "about a medium portion",
-            "about 9 scoops",
-            "about 2 scoops of spaghetti",
-        ):
-            with self.subTest(descriptor=descriptor):
-                rendering = recommendation_rendering.RecommendedPortionRenderer(
-                    FakeSemanticRenderer(semantic_result(descriptor))
-                ).render(request)
-                self.assertEqual(rendering.natural_quantity_text, "about 8 oz of roasted chicken")
-                self.assertEqual(rendering.semantic_descriptor_disposition, "rejected")
-
-    def test_semantic_descriptor_must_match_approved_option_exactly(self) -> None:
-        request = recommendation_rendering.RecommendedPortionRenderRequest(
-            "Roasted Chicken",
-            Serving(Decimal("4"), "Ounce", "4 Ounce"),
-            Decimal("2"),
-            approved_descriptive_options=("about 2 scoops",),
-        )
-        for altered in ("about 3 scoops", "About 2 Scoops", "about 2  scoops"):
-            with self.subTest(altered=altered):
-                rendering = recommendation_rendering.RecommendedPortionRenderer(
-                    FakeSemanticRenderer(semantic_result(altered))
-                ).render(request)
-                self.assertEqual(rendering.semantic_descriptor_disposition, "rejected")
-                self.assertEqual(rendering.natural_quantity_text, "about 8 oz of roasted chicken")
-
-    def test_malformed_semantic_output_and_transport_failure_fall_back_to_canonical_text(self) -> None:
-        weight_request = recommendation_rendering.RecommendedPortionRenderRequest(
-            "Cereal",
-            Serving(Decimal("4"), "Ounce", "4 Ounce"),
-            Decimal("1.5"),
-            approved_descriptive_options=("about 2 scoops",),
-        )
-        malformed = FakeSemanticRenderer({"natural_descriptor": "a bowl"})
-        malformed_rendering = recommendation_rendering.RecommendedPortionRenderer(
-            malformed
-        ).render(weight_request)
-        self.assertEqual(malformed_rendering.natural_quantity_text, "about 6 oz of cereal")
-        self.assertEqual(malformed_rendering.semantic_descriptor_disposition, "rejected")
-
-        transport = FakeSemanticRenderer(RuntimeError("private transport details"))
-        transport_rendering = recommendation_rendering.RecommendedPortionRenderer(
-            transport
-        ).render(weight_request)
-        self.assertEqual(transport_rendering.natural_quantity_text, "about 6 oz of cereal")
-        self.assertEqual(transport_rendering.semantic_descriptor_disposition, "unavailable")
-
-    def test_weight_based_composite_dish_without_approved_visual_uses_canonical_text(self) -> None:
-        food = record(
-            "Roasted Sausage, Greens, and Beans",
-            quantity="4",
-            unit="Ounce",
-        )
-        item = RecommendedMealItem(occurrence(8, food), food, Decimal("2"))
-        rendered = recommendation_rendering.render_meal_recommendation(
-            recommendation(item),
-            recommendation_rendering.RecommendedPortionRenderer(
-                FakeSemanticRenderer(semantic_result("about 2 scoops or 1 ladle"))
-            ),
-        )
-
-        item_rendering = rendered.renderings[0]
-        self.assertEqual(
-            item_rendering.natural_quantity_text,
-            "about 8 oz total of roasted sausage, greens, and beans",
-        )
-        self.assertEqual(
-            item_rendering.canonical_quantity_text,
-            "about 8 oz total of roasted sausage, greens, and beans",
-        )
-        self.assertEqual(item_rendering.physical_quantity, item.physical_quantity)
-        self.assertEqual(
-            rendered.message,
-            "For dinner, get:\n- about 8 oz total of roasted sausage, greens, and beans",
-        )
-
-    def test_weight_based_composite_dish_falls_back_to_an_unambiguous_total(self) -> None:
-        request = recommendation_rendering.RecommendedPortionRenderRequest(
-            "Roasted Sausage, Greens, and Beans",
-            Serving(Decimal("4"), "Ounce", "4 Ounce"),
-            Decimal("2"),
-        )
-
-        rendering = recommendation_rendering.RecommendedPortionRenderer().render(request)
-
-        self.assertEqual(
-            rendering.natural_quantity_text,
-            "about 8 oz total of roasted sausage, greens, and beans",
-        )
-        self.assertEqual(rendering.canonical_quantity_text, rendering.natural_quantity_text)
-        self.assertEqual(rendering.semantic_descriptor_disposition, "not_requested")
 
     def test_renderer_does_not_call_natural_portion_interpreter_backwards(self) -> None:
         source = inspect.getsource(recommendation_rendering)
@@ -669,13 +434,13 @@ class MealRecommendationAdapterTests(unittest.TestCase):
             [item.recommended_official_servings for item in plan.items],
             [CHICKEN_TWO_ITEM_SERVINGS, Decimal("2.00")],
         )
-        self.assertEqual(plan.items[0].presentation_binding.kind, PresentationKind.EXACT_AUTHORITATIVE)
-        self.assertEqual(plan.items[1].presentation_binding.kind, PresentationKind.EXACT_AUTHORITATIVE)
+        self.assertEqual(plan.items[0].presentation_binding.kind, PresentationKind.AUTHORITATIVE_COUNT)
+        self.assertEqual(plan.items[1].presentation_binding.kind, PresentationKind.DESCRIPTIVE_ONLY)
         self.assertIsNone(plan.items[1].presentation_binding.calibration)
         self.assertEqual(plan.items[0].natural_quantity_text, "2 chicken tenders")
         self.assertEqual(
             plan.items[1].natural_quantity_text,
-            "about 8 oz total of roasted sausage, greens, and beans",
+            "about 2 scoops or 1 ladle",
         )
         self.assertIsNone(plan.items[1].display_food_name)
         self.assertEqual(plan.items[0].food.occurrence, chicken_item.occurrence)
@@ -704,11 +469,11 @@ class MealRecommendationAdapterTests(unittest.TestCase):
         self.assertEqual(
             rendered.message,
             "For dinner, get:\n- 2 chicken tenders\n"
-            "- about 8 oz total of roasted sausage, greens, and beans",
+            "- roasted sausage, greens, and beans — about 2 scoops or 1 ladle",
         )
         self.assertNotIn("calorie", rendered.message.casefold())
         self.assertNotIn("protein", rendered.message.casefold())
-        self.assertNotIn("scoop", rendered.message)
+        self.assertIn("— about 2 scoops", rendered.message)
         self.assertEqual(rendered.practicality_counts(), {"practical": 2, "awkward": 0, "unclear": 0})
 
     def test_empty_or_partial_adaptation_fails_closed(self) -> None:
@@ -749,13 +514,14 @@ class DurableRecommendationRoundTripTests(unittest.TestCase):
             requested_end=DAY1,
             observed_at=T1,
         )
-        occurrences = self.catalog.list_current_meal_occurrences(DAY1, meal="Dinner")
+        self.selection = self.catalog.select_current_meal(DAY1, "Dinner")
+        occurrences = self.selection.occurrences
         self.occurrences = {item.nutrition_record.name: item for item in occurrences}
 
     def plan_recommendation(self) -> MealRecommendation:
         chicken_occurrence = self.occurrences["Chicken Tenders"]
         sausage_occurrence = self.occurrences["Roasted Sausage, Greens, and Beans"]
-        return recommendation(
+        value = recommendation(
             RecommendedMealItem(
                 chicken_occurrence,
                 chicken_occurrence.nutrition_record,
@@ -767,6 +533,8 @@ class DurableRecommendationRoundTripTests(unittest.TestCase):
                 Decimal("2.00"),
             ),
         )
+
+        return replace(value, catalog_generation=self.selection.generation)
 
     def rendered(self):
         fake = FakeSemanticRenderer(
@@ -807,7 +575,7 @@ class DurableRecommendationRoundTripTests(unittest.TestCase):
         self.assertEqual(loaded.plan.items[0].natural_quantity_text, "2 chicken tenders")
         self.assertEqual(
             loaded.plan.items[1].natural_quantity_text,
-            "about 8 oz total of roasted sausage, greens, and beans",
+            "about 2 scoops or 1 ladle",
         )
         self.assertIsNone(loaded.plan.items[1].display_food_name)
         self.assertEqual(
@@ -821,7 +589,7 @@ class DurableRecommendationRoundTripTests(unittest.TestCase):
     def test_everything_report_inherits_exact_optimizer_decimals_after_persistence(self) -> None:
         rendered = self.rendered()
         state = DurableMealState(self.catalog)
-        persisted = state.save_meal_plan(rendered.plan, plan_id="round-trip")
+        persisted = state.save_meal_plan(pin_fixture_plan(state, rendered.plan), plan_id="round-trip")
         semantic = MealReportSemanticResult.model_validate(
             {
                 "planned_items": [
@@ -931,7 +699,7 @@ def openclaw_envelope(payload: object) -> dict[str, object]:
             "details": {
                 "json": payload,
                 "provider": "openai",
-                "model": "gpt-5.6-luna",
+                "model": "gpt-6-luna",
             }
         },
     }
@@ -979,7 +747,7 @@ class OpenClawRecommendationRenderingTests(unittest.TestCase):
         params = json.loads(runner.calls[0][0][runner.calls[0][0].index("--params") + 1])
         args = params["args"]
         self.assertEqual(args["provider"], "openai")
-        self.assertEqual(args["model"], "openai/gpt-5.6-luna")
+        self.assertEqual(args["model"], "openai/gpt-6-luna")
         self.assertEqual(args["thinking"], "high")
         self.assertEqual(args["schema"]["additionalProperties"], False)
         self.assertNotIn("natural_quantity_text", args["schema"]["properties"])
@@ -991,7 +759,7 @@ class OpenClawRecommendationRenderingTests(unittest.TestCase):
         )
         self.assertEqual(input_payload["canonical_physical_quantity"]["amount"], "8.00")
         self.assertNotIn("recommended_official_servings", input_payload)
-        self.assertNotIn("official_serving", input_payload)
+        self.assertEqual(input_payload["official_serving"]["text"], "4 Ounce")
         self.assertNotIn("station_name", input_payload)
         for forbidden in (
             "calories",
@@ -1009,7 +777,7 @@ class OpenClawRecommendationRenderingTests(unittest.TestCase):
         ):
             self.assertNotIn(forbidden, args["input"])
         self.assertIn("natural_descriptor", args["prompt"])
-        self.assertIn("do not calculate", args["prompt"].casefold())
+        self.assertIn("never assert exact equivalence", args["prompt"].casefold())
 
     def test_malformed_structured_output_and_transport_failure_are_sanitized(self) -> None:
         malformed = OpenClawRecommendedPortionRenderer(

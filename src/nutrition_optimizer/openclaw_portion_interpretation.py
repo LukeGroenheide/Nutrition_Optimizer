@@ -20,7 +20,7 @@ from .openclaw_semantic import (
     OpenClawSemanticResponseError,
     OpenClawSemanticStructuredOutputError,
     OpenClawSemanticTimeoutError,
-    _OpenClawStructuredTaskInvoker,
+    _OpenClawStructuredTaskInvoker, RuntimeProfile,
 )
 from .portion_interpretation import (
     PortionInterpretationError,
@@ -69,11 +69,12 @@ class OpenClawPortionSemanticMatcher:
         executable_path: str = DEFAULT_OPENCLAW_PATH,
         *,
         runner: _CommandRunner | None = None,
+        runtime_profile: RuntimeProfile | None = None,
         subprocess_timeout_seconds: float = DEFAULT_OPENCLAW_SUBPROCESS_TIMEOUT_SECONDS,
     ) -> None:
         self._task = _OpenClawStructuredTaskInvoker(
             executable_path,
-            runner=runner,
+            runner=runner, runtime_profile=runtime_profile,
             subprocess_timeout_seconds=subprocess_timeout_seconds,
         )
         self.executable_path = self._task.executable_path
@@ -94,7 +95,7 @@ class OpenClawPortionSemanticMatcher:
 
         environment = os.environ if environ is None else environ
         executable_path = environment.get(OPENCLAW_PATH_ENV_VAR, DEFAULT_OPENCLAW_PATH)
-        return cls(executable_path, runner=runner)
+        return cls(executable_path, runner=runner, runtime_profile=RuntimeProfile.from_env(environment))
 
     def ensure_executable_available(self) -> None:
         """Fail clearly before enabling the optional semantic matcher."""

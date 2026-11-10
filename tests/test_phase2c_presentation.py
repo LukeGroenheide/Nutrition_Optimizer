@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tests.catalog_plan_fixture import pin_fixture_plan, visual_renderer
+
 from dataclasses import dataclass, replace
 from decimal import Decimal
 from pathlib import Path
@@ -40,6 +42,10 @@ from tests.test_meal_report import semantic as report_semantic
 from tests import test_serving_presentation as serving_fixtures
 
 
+from tests.calibration_fixtures import install_synthetic_registry, SYNTHETIC_CALIBRATIONS
+DEFAULT_PHELPS_PRESENTATION_CALIBRATIONS = SYNTHETIC_CALIBRATIONS
+
+
 @dataclass
 class _PlanResolver:
     plan: PersistedMealPlan
@@ -51,6 +57,7 @@ class _PlanResolver:
 
 class Phase2CPresentationTests(unittest.TestCase):
     def setUp(self) -> None:
+        install_synthetic_registry(self)
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.path = Path(directory.name) / "phase2c.sqlite3"
@@ -104,7 +111,8 @@ class Phase2CPresentationTests(unittest.TestCase):
             self.potato.nutrition_record,
             official_servings,
         )
-        return serving_fixtures._recommendation(item)
+        return replace(serving_fixtures._recommendation(item),
+            catalog_generation=self.catalog.select_current_meal(serving_fixtures.DAY, 2).generation)
 
     def _rendered_plan(
         self,
@@ -196,7 +204,7 @@ class Phase2CPresentationTests(unittest.TestCase):
     def _assert_complete_rejected(
         self, plan: MealPlan, text: str, output, case_id: str,
     ):
-        persisted = self.state.save_meal_plan(plan, plan_id=case_id)
+        persisted = self.state.save_meal_plan(pin_fixture_plan(self.state, plan), plan_id=case_id)
         result = self._conversation_report(
             persisted, text, output, case_id + "-guid", chat_guid=case_id + "-chat",
         )
@@ -254,11 +262,12 @@ class Phase2CPresentationTests(unittest.TestCase):
             self.eggs.occurrence, self.eggs.nutrition_record, Decimal("2")
         )
         plan = render_meal_recommendation(
-            serving_fixtures._recommendation(item), RecommendedPortionRenderer()
+            replace(serving_fixtures._recommendation(item),
+                catalog_generation=self.catalog.select_current_meal(serving_fixtures.DAY, 2).generation), visual_renderer("about 2 baseball-sized portions")
         ).meal_plan
         self.assertEqual(plan.items[0].natural_quantity_text, "about 2 baseball-sized portions")
         self.assertEqual(plan.items[0].presentation_binding.kind.value, "descriptive_only")
-        saved = self.state.save_meal_plan(plan)
+        saved = self.state.save_meal_plan(pin_fixture_plan(self.state, plan))
         self.catalog.close()
         self.catalog = OfficialNutritionCatalog(self.path)
         self.state = DurableMealState(self.catalog)
@@ -278,7 +287,7 @@ class Phase2CPresentationTests(unittest.TestCase):
             calibration.presentation_units_per_official_serving,
             Decimal("0.9"),
         )
-        saved = self.state.save_meal_plan(plan, plan_id="rounded-plan")
+        saved = self.state.save_meal_plan(pin_fixture_plan(self.state, plan), plan_id="rounded-plan")
         self.catalog.close()
         self.catalog = OfficialNutritionCatalog(self.path)
         self.state = DurableMealState(self.catalog)
@@ -394,7 +403,7 @@ class Phase2CPresentationTests(unittest.TestCase):
             "item_1", text, relation="fraction_of_recommended",
             quantity_text="half of what you recommended",
         )])
-        persisted = self.state.save_meal_plan(plan, plan_id="explicit-plan-half")
+        persisted = self.state.save_meal_plan(pin_fixture_plan(self.state, plan), plan_id="explicit-plan-half")
         result = self._conversation_report(persisted, text, output, "explicit-plan-half-guid")
         self.assertEqual(result.outcome, "applied")
         self.assertEqual(self.state.get_daily_intake(serving_fixtures.DAY)[0].official_servings,
@@ -408,7 +417,7 @@ class Phase2CPresentationTests(unittest.TestCase):
                   relation="fraction_of_recommended", quantity_text="half"),
             eaten("item_2", "all the sweet potato"),
         ])
-        persisted = self.state.save_meal_plan(plan, plan_id="local-plan-relations")
+        persisted = self.state.save_meal_plan(pin_fixture_plan(self.state, plan), plan_id="local-plan-relations")
         result = self._conversation_report(persisted, text, output, "local-plan-relations-guid")
         self.assertEqual(result.outcome, "applied")
         self.assertEqual(
@@ -423,7 +432,7 @@ class Phase2CPresentationTests(unittest.TestCase):
         output = semantic(scope="complete", planned=[eaten(
             "item_1", text, relation="fraction_of_recommended", quantity_text="25%",
         )])
-        persisted = self.state.save_meal_plan(plan, plan_id="explicit-plan-percent")
+        persisted = self.state.save_meal_plan(pin_fixture_plan(self.state, plan), plan_id="explicit-plan-percent")
         result = self._conversation_report(persisted, text, output, "explicit-plan-percent-guid")
         self.assertEqual(result.outcome, "applied")
         self.assertEqual(self.state.get_daily_intake(serving_fixtures.DAY)[0].official_servings,
@@ -578,7 +587,7 @@ class Phase2CPresentationTests(unittest.TestCase):
                 text = f"I ate 1 serving of sweet potato. Later I {action} {wording}."
                 case_id = f"unaccounted-durable-{index}"
                 persisted = self.state.save_meal_plan(
-                    self._two_food_plan(), plan_id=case_id,
+                    pin_fixture_plan(self.state, self._two_food_plan()), plan_id=case_id,
                 )
                 first = self._conversation_report(
                     persisted, text,
@@ -709,7 +718,7 @@ class Phase2CPresentationTests(unittest.TestCase):
             with self.subTest(wording=wording):
                 text = f"I ate 1 serving of sweet potato. My friend had {wording}."
                 persisted = self.state.save_meal_plan(
-                    self._rendered_plan(), plan_id=f"other-person-amount-{index}",
+                    pin_fixture_plan(self.state, self._rendered_plan()), plan_id=f"other-person-amount-{index}",
                 )
                 result = self._conversation_report(
                     persisted, text,
@@ -727,7 +736,7 @@ class Phase2CPresentationTests(unittest.TestCase):
     def test_other_persons_unaccounted_clause_does_not_compete(self) -> None:
         text = "I ate 1 serving of sweet potato. My friend finished the rest."
         persisted = self.state.save_meal_plan(
-            self._rendered_plan(), plan_id="friend-finished-rest",
+            pin_fixture_plan(self.state, self._rendered_plan()), plan_id="friend-finished-rest",
         )
         result = self._conversation_report(
             persisted, text,
@@ -763,7 +772,7 @@ class Phase2CPresentationTests(unittest.TestCase):
         )):
             with self.subTest(text=text):
                 persisted = self.state.save_meal_plan(
-                    self._rendered_plan(), plan_id=f"selected-final-correction-{index}",
+                    pin_fixture_plan(self.state, self._rendered_plan()), plan_id=f"selected-final-correction-{index}",
                 )
                 result = self._conversation_report(
                     persisted, text,
@@ -781,7 +790,7 @@ class Phase2CPresentationTests(unittest.TestCase):
     def test_later_quantity_named_for_other_food_stays_local(self) -> None:
         text = "I ate 1 serving of sweet potato. Later I had 4 oz spaghetti."
         persisted = self.state.save_meal_plan(
-            self._two_food_plan(), plan_id="distinct-food-followup",
+            pin_fixture_plan(self.state, self._two_food_plan()), plan_id="distinct-food-followup",
         )
         result = self._conversation_report(
             persisted, text,
@@ -930,7 +939,7 @@ class Phase2CPresentationTests(unittest.TestCase):
     def test_unnamed_followup_stays_pending_after_other_food_completion(self) -> None:
         text = "I ate 1 serving of sweet potato. Later I had 3 more servings."
         persisted = self.state.save_meal_plan(
-            self._two_food_plan(), plan_id="unnamed-followup-durable",
+            pin_fixture_plan(self.state, self._two_food_plan()), plan_id="unnamed-followup-durable",
         )
         first = self._conversation_report(
             persisted, text,
@@ -966,7 +975,7 @@ class Phase2CPresentationTests(unittest.TestCase):
 
     def test_unnamed_followup_uses_one_active_draft_referent_only_to_block(self) -> None:
         persisted = self.state.save_meal_plan(
-            self._two_food_plan(), plan_id="unnamed-draft-referent",
+            pin_fixture_plan(self.state, self._two_food_plan()), plan_id="unnamed-draft-referent",
         )
         first_text = "I ate 4 oz spaghetti and some sweet potato"
         first = self._conversation_report(
@@ -1099,7 +1108,7 @@ class Phase2CPresentationTests(unittest.TestCase):
     def test_bare_digit_correction_inherits_only_frozen_local_unit(self) -> None:
         text = "I ate 2 quarter pieces of sweet potato, actually 3"
         plan = self._rendered_plan()
-        persisted = self.state.save_meal_plan(plan, plan_id="bare-quarter-correction")
+        persisted = self.state.save_meal_plan(pin_fixture_plan(self.state, plan), plan_id="bare-quarter-correction")
         output = semantic(scope="complete", planned=[eaten(
             "item_1", text, relation="modified", quantity_text="2 quarter pieces",
         )])
@@ -1112,7 +1121,7 @@ class Phase2CPresentationTests(unittest.TestCase):
 
     def test_single_local_serving_still_applies(self) -> None:
         text = "I ate 1 serving of sweet potato"
-        persisted = self.state.save_meal_plan(self._rendered_plan(), plan_id="single-serving")
+        persisted = self.state.save_meal_plan(pin_fixture_plan(self.state, self._rendered_plan()), plan_id="single-serving")
         result = self._conversation_report(
             persisted, text,
             semantic(scope="complete", planned=[eaten(
@@ -1134,7 +1143,7 @@ class Phase2CPresentationTests(unittest.TestCase):
                 output = semantic(scope="complete", planned=[
                     eaten("item_1", "spaghetti"), eaten("item_2", "sweet potato"),
                 ])
-                persisted = self.state.save_meal_plan(plan, plan_id=f"item-attest-{index}")
+                persisted = self.state.save_meal_plan(pin_fixture_plan(self.state, plan), plan_id=f"item-attest-{index}")
                 result = self._conversation_report(
                     persisted, text, output, f"item-attest-{index}-guid",
                     chat_guid=f"item-attest-{index}-chat",
@@ -1162,7 +1171,7 @@ class Phase2CPresentationTests(unittest.TestCase):
             eaten("item_1", "everything you recommended for spaghetti"),
             eaten("item_2", "sweet potato"),
         ])
-        persisted = self.state.save_meal_plan(plan, plan_id="item-everything")
+        persisted = self.state.save_meal_plan(pin_fixture_plan(self.state, plan), plan_id="item-everything")
         result = self._conversation_report(persisted, text, output, "item-everything-guid")
         self.assertEqual(result.outcome, "clarification_required")
         facts = {fact.plan_item_id: fact for fact in result.draft.planned_items}
@@ -1176,7 +1185,7 @@ class Phase2CPresentationTests(unittest.TestCase):
         output = semantic(scope="complete", planned=[
             eaten("item_1", text), eaten("item_2", text),
         ])
-        persisted = self.state.save_meal_plan(plan, plan_id="whole-meal-attest")
+        persisted = self.state.save_meal_plan(pin_fixture_plan(self.state, plan), plan_id="whole-meal-attest")
         result = self._conversation_report(persisted, text, output, "whole-meal-attest-guid")
         self.assertEqual(result.outcome, "applied")
         self.assertEqual(
@@ -1193,7 +1202,7 @@ class Phase2CPresentationTests(unittest.TestCase):
             eaten("item_2", "2 quarter pieces sweet potato", relation="modified",
                   quantity_text="2 quarter pieces"),
         ])
-        persisted = self.state.save_meal_plan(plan, plan_id="local-attest-and-quantity")
+        persisted = self.state.save_meal_plan(pin_fixture_plan(self.state, plan), plan_id="local-attest-and-quantity")
         result = self._conversation_report(
             persisted, text, output, "local-attest-and-quantity-guid",
         )
@@ -1211,7 +1220,7 @@ class Phase2CPresentationTests(unittest.TestCase):
             eaten("item_1", "spaghetti as recommended"),
             skipped("item_2", "no sweet potato"),
         ])
-        persisted = self.state.save_meal_plan(plan, plan_id="attest-and-skip")
+        persisted = self.state.save_meal_plan(pin_fixture_plan(self.state, plan), plan_id="attest-and-skip")
         result = self._conversation_report(persisted, text, output, "attest-and-skip-guid")
         self.assertEqual(result.outcome, "applied")
         self.assertEqual(
@@ -1232,7 +1241,7 @@ class Phase2CPresentationTests(unittest.TestCase):
                 output = semantic(scope="complete", planned=[eaten(
                     "item_1", text, relation="modified", quantity_text=first,
                 )])
-                persisted = self.state.save_meal_plan(plan, plan_id=f"literal-correction-{index}")
+                persisted = self.state.save_meal_plan(pin_fixture_plan(self.state, plan), plan_id=f"literal-correction-{index}")
                 result = self._conversation_report(
                     persisted, text, output, f"literal-correction-{index}-guid",
                     chat_guid=f"literal-correction-{index}-chat",
@@ -1272,7 +1281,7 @@ class Phase2CPresentationTests(unittest.TestCase):
         output = report_semantic([], [{
             "food_text": "Baked Sweet Potatoes-Master", "quantity_text": "1 serving",
         }])
-        persisted = self.state.save_meal_plan(plan, plan_id="corrected-unplanned")
+        persisted = self.state.save_meal_plan(pin_fixture_plan(self.state, plan), plan_id="corrected-unplanned")
         result = self._conversation_report(
             persisted, text, output, "corrected-unplanned-guid",
         )
@@ -1303,7 +1312,7 @@ class Phase2CPresentationTests(unittest.TestCase):
         plan = MealPlan(serving_fixtures.DAY, 2, (
             PlannedMealItem(self.spaghetti, Decimal("1"), "4 oz spaghetti"),
         ))
-        persisted = self.state.save_meal_plan(plan, plan_id="unplanned-draft-literal")
+        persisted = self.state.save_meal_plan(pin_fixture_plan(self.state, plan), plan_id="unplanned-draft-literal")
         food = "Baked Sweet Potatoes-Master"
         first = self._conversation_report(
             persisted, "I ate 1 serving of baked sweet potato",
@@ -1349,7 +1358,7 @@ class Phase2CPresentationTests(unittest.TestCase):
         output = semantic(scope="complete", planned=[eaten(
             "item_1", text, relation="modified", quantity_text="1 scoop",
         )])
-        persisted = self.state.save_meal_plan(plan, plan_id="bound-no-correction")
+        persisted = self.state.save_meal_plan(pin_fixture_plan(self.state, plan), plan_id="bound-no-correction")
         result = self._conversation_report(persisted, text, output, "bound-no-correction-guid")
         self.assertEqual(result.outcome, "applied")
         self.assertGreater(
@@ -1376,7 +1385,7 @@ class Phase2CPresentationTests(unittest.TestCase):
 
     def test_corrected_draft_reopens_with_final_literal_and_replays_once(self) -> None:
         plan = self._rendered_plan()
-        persisted = self.state.save_meal_plan(plan, plan_id="corrected-draft")
+        persisted = self.state.save_meal_plan(pin_fixture_plan(self.state, plan), plan_id="corrected-draft")
         text = "I ate 2 quarter pieces, actually 3 quarter pieces"
         output = semantic(scope="partial", planned=[eaten(
             "item_1", text, relation="modified", quantity_text="2 quarter pieces",
@@ -1422,7 +1431,7 @@ class Phase2CPresentationTests(unittest.TestCase):
         )
 
     def test_complete_report_cannot_apply_model_invented_quarter_pieces(self) -> None:
-        persisted = self.state.save_meal_plan(self._rendered_plan(), plan_id="invented-plan")
+        persisted = self.state.save_meal_plan(pin_fixture_plan(self.state, self._rendered_plan()), plan_id="invented-plan")
         text = "I ate sweet potato"
         result = self._conversation_report(
             persisted, text,
@@ -1540,7 +1549,7 @@ class Phase2CPresentationTests(unittest.TestCase):
             PlannedMealItem(self.spaghetti, Decimal("1"), "about 4 oz of corn spaghetti"),
             potato,
         ))
-        persisted = self.state.save_meal_plan(plan, plan_id="wrong-item-plan")
+        persisted = self.state.save_meal_plan(pin_fixture_plan(self.state, plan), plan_id="wrong-item-plan")
         text = "I ate 1 official serving of sweet potato"
         result = self._conversation_report(
             persisted, text,
@@ -1608,7 +1617,7 @@ class Phase2CPresentationTests(unittest.TestCase):
             PlannedMealItem(self.spaghetti, Decimal("1"), "about 4 oz of corn spaghetti"),
             potato,
         ))
-        persisted = self.state.save_meal_plan(plan, plan_id="reuse-plan")
+        persisted = self.state.save_meal_plan(pin_fixture_plan(self.state, plan), plan_id="reuse-plan")
         first = self._conversation_report(
             persisted, "I ate 2 quarter pieces of sweet potato",
             semantic(scope="partial", planned=[eaten(
@@ -1753,7 +1762,7 @@ class Phase2CPresentationTests(unittest.TestCase):
         egg_plan = MealPlan(serving_fixtures.DAY, 2, (
             PlannedMealItem(resolved_egg, Decimal("1"), "1 egg"),
         ))
-        persisted = self.state.save_meal_plan(egg_plan, plan_id="literal-an-egg")
+        persisted = self.state.save_meal_plan(pin_fixture_plan(self.state, egg_plan), plan_id="literal-an-egg")
         egg_text = "I ate an egg"
         result = self._conversation_report(
             persisted, egg_text, semantic(scope="complete", planned=[eaten(
@@ -1776,7 +1785,7 @@ class Phase2CPresentationTests(unittest.TestCase):
             eaten("item_2", "2 quarter pieces of sweet potato", relation="modified",
                   quantity_text="2 quarter pieces"),
         ])
-        persisted = self.state.save_meal_plan(plan, plan_id="two-local-foods")
+        persisted = self.state.save_meal_plan(pin_fixture_plan(self.state, plan), plan_id="two-local-foods")
         result = self._conversation_report(persisted, text, output, "two-local-foods-guid")
         self.assertEqual(result.outcome, "applied")
         self.assertEqual(
@@ -1795,7 +1804,7 @@ class Phase2CPresentationTests(unittest.TestCase):
         )):
             with self.subTest(text=text):
                 case_id = f"unplanned-identity-{index}"
-                persisted = self.state.save_meal_plan(plan, plan_id=case_id)
+                persisted = self.state.save_meal_plan(pin_fixture_plan(self.state, plan), plan_id=case_id)
                 result = self._conversation_report(
                     persisted, text, report_semantic([], [{
                         "food_text": "Baked Sweet Potatoes-Master", "quantity_text": "1 serving",
@@ -1851,7 +1860,7 @@ class Phase2CPresentationTests(unittest.TestCase):
         )):
             with self.subTest(text=text):
                 case_id = f"reuse-adversarial-{index}"
-                persisted = self.state.save_meal_plan(plan, plan_id=case_id)
+                persisted = self.state.save_meal_plan(pin_fixture_plan(self.state, plan), plan_id=case_id)
                 first = self._conversation_report(
                     persisted, "I ate 2 quarter pieces of sweet potato",
                     semantic(scope="partial", planned=[eaten(
@@ -1880,7 +1889,7 @@ class Phase2CPresentationTests(unittest.TestCase):
         plan = MealPlan(serving_fixtures.DAY, 2, (
             PlannedMealItem(self.spaghetti, Decimal("1"), "4 oz spaghetti"), potato,
         ))
-        persisted = self.state.save_meal_plan(plan, plan_id="reuse-valid-complete")
+        persisted = self.state.save_meal_plan(pin_fixture_plan(self.state, plan), plan_id="reuse-valid-complete")
         self._conversation_report(
             persisted, "I ate 2 quarter pieces of sweet potato",
             semantic(scope="partial", planned=[eaten(
@@ -1905,7 +1914,7 @@ class Phase2CPresentationTests(unittest.TestCase):
 
     def test_draft_reuse_does_not_hide_later_unaccounted_clause(self) -> None:
         persisted = self.state.save_meal_plan(
-            self._two_food_plan(), plan_id="reuse-unaccounted-clause",
+            pin_fixture_plan(self.state, self._two_food_plan()), plan_id="reuse-unaccounted-clause",
         )
         first = "I ate 2 quarter pieces of sweet potato"
         self._conversation_report(
@@ -1937,7 +1946,7 @@ class Phase2CPresentationTests(unittest.TestCase):
         plan = MealPlan(serving_fixtures.DAY, 2, (
             PlannedMealItem(self.spaghetti, Decimal("1"), "4 oz spaghetti"), potato,
         ))
-        persisted = self.state.save_meal_plan(plan, plan_id="correction-grounding")
+        persisted = self.state.save_meal_plan(pin_fixture_plan(self.state, plan), plan_id="correction-grounding")
         first = self._conversation_report(
             persisted, "I ate 2 quarter pieces of sweet potato",
             semantic(scope="partial", planned=[eaten(
@@ -1995,7 +2004,7 @@ class Phase2CPresentationTests(unittest.TestCase):
         plan = MealPlan(serving_fixtures.DAY, 2, (
             PlannedMealItem(self.spaghetti, Decimal("1"), "4 oz spaghetti"),
         ))
-        persisted = self.state.save_meal_plan(plan, plan_id="unplanned-correction")
+        persisted = self.state.save_meal_plan(pin_fixture_plan(self.state, plan), plan_id="unplanned-correction")
         food_name = "Baked Sweet Potatoes-Master"
         first_text = "I ate 1 serving of baked sweet potato"
         first = self._conversation_report(
@@ -2060,7 +2069,7 @@ class Phase2CPresentationTests(unittest.TestCase):
                 potato_item,
             ),
         )
-        persisted = self.state.save_meal_plan(plan, plan_id="mixed-plan")
+        persisted = self.state.save_meal_plan(pin_fixture_plan(self.state, plan), plan_id="mixed-plan")
         text = "I ate 1 scoop spaghetti and 2 quarter pieces sweet potato"
         interpreter = ScriptedInterpreter(
             {

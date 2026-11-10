@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tests.catalog_plan_fixture import pin_fixture_plan
+
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timezone
 from decimal import Decimal
@@ -201,7 +203,7 @@ class MealRecommendationReplacementTests(unittest.TestCase):
         self.state = DurableMealState(self.catalog)
         self.resolver = LocalFDFoodResolver(self.catalog)
         self.old_plan = self._old_plan()
-        self.old_persisted = self.state.save_meal_plan(self.old_plan)
+        self.old_persisted = self.state.save_meal_plan(pin_fixture_plan(self.state, self.old_plan))
 
     def _synchronize_menu(self, *, include_replacements: bool) -> None:
         lunch_items: list[tuple[dict[str, object], str]] = [
@@ -456,7 +458,7 @@ class MealRecommendationReplacementTests(unittest.TestCase):
         self.state = DurableMealState(self.catalog)
         self.resolver = LocalFDFoodResolver(self.catalog)
         self.old_plan = self._old_plan()
-        self.old_persisted = self.state.save_meal_plan(self.old_plan)
+        self.old_persisted = self.state.save_meal_plan(pin_fixture_plan(self.state, self.old_plan))
         whole = self._replace(source_event_id="whole-guid", mode="whole_meal", item_ids=())
         assert whole.replacement_dispatch is not None
         self.assertTrue(
@@ -502,7 +504,7 @@ class MealRecommendationReplacementTests(unittest.TestCase):
                     for name in ("Salad", "Pork", "Rice")
                 ),
             )
-            persisted = state.save_meal_plan(old)
+            persisted = state.save_meal_plan(pin_fixture_plan(state, old))
             with self.assertRaises(MealRecommendationReplacementUnavailableError):
                 MealRecommendationOrchestrator(catalog).prepare_replacement(
                     persisted,
@@ -645,14 +647,14 @@ class MealRecommendationReplacementTests(unittest.TestCase):
         self.resolver = LocalFDFoodResolver(self.catalog)
         # The manual fixture is still active after reopening; supersede it only
         # in this isolated test before reserving the scheduler-owned context.
-        self.state.save_meal_plan(self.old_plan)
+        self.state.save_meal_plan(pin_fixture_plan(self.state, self.old_plan))
         manual = self.state.load_active_meal_plan(DAY, 2)
         assert manual is not None
         self.catalog._connection.execute(
             "UPDATE meal_plans SET status = 'superseded' WHERE plan_id = ?", (manual.plan_id,)
         )
         self.catalog._connection.commit()
-        scheduled_plan = self.state.save_scheduled_meal_plan(self.old_plan)
+        scheduled_plan = self.state.save_scheduled_meal_plan(pin_fixture_plan(self.state, self.old_plan))
         scheduled = self.state.load_scheduled_recommendation_dispatch(DAY, 2)
         assert scheduled is not None
         self.assertTrue(self.state.claim_scheduled_recommendation_delivery(scheduled))
@@ -735,7 +737,7 @@ class MealRecommendationReplacementTests(unittest.TestCase):
             3,
             (PlannedMealItem(self._resolved("Dinner Chicken", meal=3), Decimal("1"), "one portion"),),
         )
-        self.state.save_scheduled_meal_plan(dinner_plan)
+        self.state.save_scheduled_meal_plan(pin_fixture_plan(self.state, dinner_plan))
         dinner_dispatch = self.state.load_scheduled_recommendation_dispatch(DAY, 3)
         assert dinner_dispatch is not None
         self.assertTrue(self.state.claim_scheduled_recommendation_delivery(dinner_dispatch))

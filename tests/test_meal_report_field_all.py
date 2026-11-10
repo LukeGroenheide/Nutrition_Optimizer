@@ -1,5 +1,7 @@
 """Regression coverage for plan-relative full amounts with a composite exception."""
 
+from tests.catalog_plan_fixture import pin_fixture_plan
+
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -102,14 +104,14 @@ class BreakfastFieldReportTests(unittest.TestCase):
         self.assertEqual(eggs.eaten_items[0].quantity_source, "planned_quantity")
 
     def test_bare_all_of_it_uses_selected_active_plan(self):
-        self.state.save_meal_plan(self.plan)
+        self.state.save_meal_plan(pin_fixture_plan(self.state, self.plan))
         result = self.process(self.conversation({}), "I had all of it", "whole-active-plan")
         self.assertEqual(result.outcome, "applied")
         self.assertEqual([entry.official_servings for entry in self.state.get_daily_intake(DAY)],
                          [Decimal("1"), Decimal("2"), Decimal(".75")])
 
     def test_bare_recommended_amount_uses_selected_active_plan(self):
-        self.state.save_meal_plan(self.plan)
+        self.state.save_meal_plan(pin_fixture_plan(self.state, self.plan))
         result = self.process(self.conversation({}), "the recommended amount", "recommended-active-plan")
         self.assertEqual(result.outcome, "applied")
         self.assertEqual(len(self.state.get_daily_intake(DAY)), 3)
@@ -127,7 +129,7 @@ class BreakfastFieldReportTests(unittest.TestCase):
             eaten("item_1", "all potatoes"), eaten("item_2", "all eggs"),
             eaten("item_3", "4 oz of biscuits", quantity="4 oz"),
         ])}
-        self.state.save_meal_plan(self.plan)
+        self.state.save_meal_plan(pin_fixture_plan(self.state, self.plan))
         result = self.process(self.conversation(responses), text, "partial-biscuits")
         self.assertEqual(result.outcome, "clarification_required")
         facts = {x.plan_item_id: x for x in result.draft.planned_items}
@@ -150,7 +152,7 @@ class BreakfastFieldReportTests(unittest.TestCase):
             ]),
             followup: report(followup, [eaten("item_3", "what you recommended", correction=True)]),
         }
-        self.state.save_meal_plan(self.plan)
+        self.state.save_meal_plan(pin_fixture_plan(self.state, self.plan))
         conversation = self.conversation(responses)
         first = self.process(conversation, initial, "whole-exception")
         self.assertEqual(first.outcome, "clarification_required")
@@ -178,7 +180,7 @@ class BreakfastFieldReportTests(unittest.TestCase):
         self.assertEqual(len(result.clarification_items), 1)
         self.assertEqual(result.clarification_items[0].reason, "composite_component_unresolved")
         self.assertEqual(result.clarification_items[0].plan_item, self.plan.items[2])
-        self.state.save_meal_plan(self.plan)
+        self.state.save_meal_plan(pin_fixture_plan(self.state, self.plan))
         conversation_result = self.process(self.conversation({text: report(text, items)}),
                                            text, "one-biscuit")
         self.assertEqual(conversation_result.outcome, "clarification_required")
@@ -195,7 +197,7 @@ class BreakfastFieldReportTests(unittest.TestCase):
         self.assertEqual(len(result.eaten_items), 2)
         self.assertEqual(result.clarification_items[0].plan_item, self.plan.items[2])
         followup = "That's all"
-        self.state.save_meal_plan(self.plan)
+        self.state.save_meal_plan(pin_fixture_plan(self.state, self.plan))
         conversation = self.conversation({
             text: report(text, [eaten("item_1", "all potatoes"), eaten("item_2", "all eggs")],
                          unresolved=(only_biscuit,)),
@@ -219,7 +221,7 @@ class BreakfastFieldReportTests(unittest.TestCase):
 
     def _pending_biscuit_answer(self, answer):
         opening = "I had all potatoes, all eggs, and only 4 oz of biscuits"
-        self.state.save_meal_plan(self.plan)
+        self.state.save_meal_plan(pin_fixture_plan(self.state, self.plan))
         conversation = self.conversation({opening: report(opening, [
             eaten("item_1", "all potatoes"), eaten("item_2", "all eggs"),
             eaten("item_3", "4 oz of biscuits", quantity="4 oz"),

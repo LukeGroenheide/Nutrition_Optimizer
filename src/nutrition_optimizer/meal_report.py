@@ -7,7 +7,7 @@ messaging.  Its result is a proposal for a later confirmation step only.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation, localcontext
 import re
@@ -24,6 +24,7 @@ from .food_resolution import (
 from .meal_identity import canonical_meal_name, meal_identity_matches
 from .nutrition.models import NutritionRecord
 from .presentation_binding import PresentationBinding
+from .fdmealplanner.meal_coverage import MealCatalogGeneration
 from .portion_interpretation import (
     AmbiguousPortion,
     InterpretedPortion,
@@ -96,6 +97,10 @@ class MealPlan:
     service_date: date
     meal: str | int
     items: tuple[PlannedMealItem, ...]
+    # Creation-only guard. Durable refresh/membership lives in the existing
+    # availability table; legacy plans keep their original value semantics.
+    catalog_generation: MealCatalogGeneration | None = field(default=None, compare=False)
+    catalog_generation_required: bool = field(default=False, compare=False, repr=False)
 
     def __post_init__(self) -> None:
         if not isinstance(self.service_date, date) or isinstance(self.service_date, datetime):
@@ -370,6 +375,7 @@ class MealReportReconciler:
     def interpret_report_routing(
         self,
         user_text: str,
+        *, clarification_context: Mapping[str, object] | None = None,
     ) -> "MealReportRoutingSemanticResult | None":
         """Return semantic report scope without granting persisted-plan authority.
 
@@ -380,8 +386,11 @@ class MealReportReconciler:
         """
 
         _text(user_text, "user_text")
-        routing_interpret = getattr(
-            self._semantic_interpreter, "interpret_report_routing", None
+        contextual = getattr(self._semantic_interpreter, "interpret_report_routing_with_context", None)
+        routing_interpret = (
+            (lambda text: contextual(text, clarification_context))
+            if clarification_context is not None and callable(contextual)
+            else getattr(self._semantic_interpreter, "interpret_report_routing", None)
         )
         from .meal_report_routing import MealReportRoutingSemanticResult
 

@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from pathlib import Path
 import sqlite3
+import logging
 import sys
 from urllib.parse import quote
 
@@ -23,6 +24,7 @@ from .client import (
     DINING_PERIOD_IDS,
     FDMealPlannerClient,
     FDMealPlannerError,
+    FDMealPlannerHTTPError,
 )
 from .mapper import (
     FDMappingBatch,
@@ -32,6 +34,9 @@ from .mapper import (
     map_meals_payload,
 )
 from .models import FDMealOccurrence, FDMealsPayload
+from .meal_coverage import MealScope, CURRENT_SCOPE_SQL
+
+_LOGGER = logging.getLogger(__name__)
 from ..meal_identity import canonical_meal_id
 
 
@@ -68,6 +73,7 @@ class FDRefreshReport:
     final_current_occurrence_count: int
     validated_complete_snapshot: bool
     dry_run: bool
+    meal_scopes: tuple[MealScope, ...] = ()
 
     @property
     def populated_date_range(self) -> tuple[date, date] | None:
@@ -91,6 +97,7 @@ class _FetchedFDData:
     rejected_by_reason: tuple[tuple[str, int], ...]
     unique_component_identities: int
     meal_periods: tuple["_FetchedMealPeriod", ...]
+    meal_scopes: tuple[MealScope, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -175,97 +182,87 @@ def _deduplicate_results(results: Iterable[FDMappingResult]) -> tuple[FDMappingR
     return tuple(unique[key] for key in sorted(unique))
 
 
-def _fetch_and_map(
-    client: FDMealPlannerClient,
-    start_date: date,
-    end_date: date,
-    *,
-    observed_at: datetime,
-    time_offset: int,
-) -> _FetchedFDData:
-    valid_results: list[FDMappingResult] = []
-    meal_periods: list[_FetchedMealPeriod] = []
-    rejected_reasons: Counter[str] = Counter()
-    populated_dates: list[date] = []
-    occurrence_count = 0
-    valid_count = 0
-    request_count = 0
+def _validate_response_envelope(payload: FDMealsPayload) -> None:
+    raw = payload.payload
+    paging = raw.get('paging')
+    if raw.get('success') is False or raw.get('responseStatus') is not None:
+        raise FDRefreshValidationError('FD meals response reports a business error')
+    if not isinstance(paging, Mapping) or paging.get('hasNextPage') is not False or paging.get('hasPreviousPage') is not False or (type(paging.get('totalCount')) is not int) or (paging['totalCount'] != len(payload.days)):
+        raise FDRefreshValidationError('FD meals pagination is missing or incomplete')
 
+
+def _fetch_and_map(client, start_date, end_date, *, observed_at, time_offset, expected_meal_ids_by_date=None) -> _FetchedFDData:
+    expected = _normalize_expected_meal_ids(start_date, end_date, expected_meal_ids_by_date)
+    valid_results = []
+    periods = []
+    scopes = []
+    rejected = Counter()
+    count = 0
+    requests = 0
     for month_start, month_end in _iter_month_bounds(start_date, end_date):
-        for meal_name, meal_period_id in DINING_PERIOD_IDS.items():
-            request_count += 1
-            payload = client.fetch_phelps_month(
-                year=month_start.year,
-                month=month_start.month,
-                meal_period_id=meal_period_id,
-                start_date=month_start,
-                end_date=month_end,
-                time_offset=time_offset,
-            )
-            if not isinstance(payload, FDMealsPayload):
-                raise FDRefreshValidationError(
-                    "FDMealPlanner client returned an invalid meals payload"
-                )
-            mapped = map_meals_payload(
-                payload,
-                tenant_id=DEFAULT_TENANT_ID,
-                retrieved_at=observed_at,
-                default_meal_period_id=meal_period_id,
-                default_meal_period_name=meal_name,
-            )
-            meal_periods.append(
-                _FetchedMealPeriod(
-                    requested_start=month_start,
-                    requested_end=month_end,
-                    meal_name=meal_name,
-                    meal_period_id=meal_period_id,
-                    payload=payload,
-                    mapped=mapped,
-                )
-            )
-            for result in mapped.results:
-                occurrence_count += 1
-                if result.record is None:
-                    reason = result.diagnostic.reason if result.diagnostic is not None else "invalid_mapping"
-                    rejected_reasons[reason] += 1
+        for meal_name, meal_id in DINING_PERIOD_IDS.items():
+            requests += 1
+            try:
+                payload = client.fetch_phelps_month(year=month_start.year, month=month_start.month, meal_period_id=meal_id, start_date=month_start, end_date=month_end, time_offset=time_offset)
+                if not isinstance(payload, FDMealsPayload):
+                    raise FDRefreshValidationError('FD client returned an invalid payload')
+                _validate_response_envelope(payload)
+                by_day = {}
+                for raw_day in payload.days:
+                    day = _payload_day_date(raw_day)
+                    if not month_start <= day <= month_end or day in by_day:
+                        raise FDRefreshValidationError('FD response has duplicate or out-of-scope days')
+                    if raw_day.get('mealPeriodId') is not None and canonical_meal_id(raw_day['mealPeriodId']) != meal_id:
+                        raise FDRefreshValidationError('FD response has the wrong meal period')
+                    by_day[day] = raw_day
+            except (FDMealPlannerError, FDRefreshValidationError, TypeError, ValueError) as error:
+                code = getattr(error, 'phase', 'http') + '_http_' + str(error.status_code) if isinstance(error, FDMealPlannerHTTPError) else 'retrieval_or_response_invalid'
+                _LOGGER.warning('FD meal retrieval failed meal=%s range=%s..%s error=%s', meal_id, month_start, month_end, type(error).__name__)
+                scopes.extend((MealScope(day, meal_id, 'failed', code) for day in _iter_dates(month_start, month_end)))
+                continue
+            for day in _iter_dates(month_start, month_end):
+                raw = by_day.get(day)
+                if raw is None:
+                    scopes.append(MealScope(day, meal_id, 'unpublished', 'no_published_day'))
                     continue
-                occurrence = result.occurrence
-                if occurrence is None:
-                    rejected_reasons["missing_occurrence"] += 1
+                one = FDMealsPayload.from_payload({'result': [raw]})
+                mapped = None
+                try:
+                    mapped = map_meals_payload(one, tenant_id=DEFAULT_TENANT_ID, retrieved_at=observed_at, default_meal_period_id=meal_id, default_meal_period_name=meal_name)
+                    count += len(mapped.results)
+                    period = _FetchedMealPeriod(day, day, meal_name, meal_id, one, mapped)
+                    _validate_meal_period(period, expected[day])
+                except (FDRefreshValidationError, TypeError, ValueError) as error:
+                    _LOGGER.warning('FD meal scope rejected date=%s meal=%s error=%s', day, meal_id, str(error))
+                    scopes.append(MealScope(day, meal_id, 'failed', 'invalid_meal_payload'))
+                    rejected['failed_meal_scope'] += len(mapped.results) if mapped else 0
                     continue
-                if not is_student_visible_component(occurrence.component):
-                    rejected_reasons["not_student_visible"] += 1
+                accepted = [r for r in mapped.results if r.record and r.occurrence and is_student_visible_component(r.occurrence.component)]
+                for r in mapped.results:
+                    if r not in accepted:
+                        rejected[r.diagnostic.reason if r.diagnostic else 'not_student_visible'] += 1
+                if not accepted:
+                    scopes.append(MealScope(day, meal_id, 'unpublished', 'no_student_visible_recipes'))
                     continue
-                occurrence_day = _occurrence_date(occurrence)
-                if occurrence_day is None:
-                    rejected_reasons["invalid_occurrence_date"] += 1
-                    continue
-                if not start_date <= occurrence_day <= end_date:
-                    rejected_reasons["outside_requested_range"] += 1
-                    continue
-                valid_count += 1
-                populated_dates.append(occurrence_day)
-                valid_results.append(result)
-
-    unique_identities = {
-        identity
-        for result in valid_results
-        if (identity := _component_identity(result)) is not None
-    }
+                scopes.append(MealScope(day, meal_id, 'published'))
+                valid_results.extend(accepted)
+                periods.append(period)
+    dates = [_occurrence_date(r.occurrence) for r in valid_results]
     return _FetchedFDData(
         valid_results=tuple(valid_results),
         catalog_results=_deduplicate_results(valid_results),
         requested_start=start_date,
         requested_end=end_date,
-        populated_start=min(populated_dates) if populated_dates else None,
-        populated_end=max(populated_dates) if populated_dates else None,
-        meal_request_count=request_count,
-        fd_occurrence_count=occurrence_count,
-        valid_mapped_occurrences=valid_count,
-        rejected_occurrences=sum(rejected_reasons.values()),
-        rejected_by_reason=tuple(sorted(rejected_reasons.items())),
-        unique_component_identities=len(unique_identities),
-        meal_periods=tuple(meal_periods),
+        populated_start=min(dates) if dates else None,
+        populated_end=max(dates) if dates else None,
+        meal_request_count=requests,
+        fd_occurrence_count=count,
+        valid_mapped_occurrences=len(valid_results),
+        rejected_occurrences=sum(rejected.values()),
+        rejected_by_reason=tuple(sorted(rejected.items())),
+        unique_component_identities=len({_component_identity(r) for r in valid_results}),
+        meal_periods=tuple(periods),
+        meal_scopes=tuple(scopes),
     )
 
 
@@ -374,14 +371,14 @@ def _is_well_formed_station_container(value: object) -> bool:
     )
 
 
-def _is_fd_unserved_meal_placeholder(
+def _is_nonexpected_recipe_placeholder(
     *,
     station_data: object,
     recipes: object,
     meal_period_id: int,
     expected_meal_ids: frozenset[int],
 ) -> bool:
-    """Recognize FD's recipe-empty row for a calendar-unserved meal context.
+    """Recognize FD's recipe-empty row outside scheduled meal opportunities.
 
     This is deliberately narrower than accepting arbitrary empty or malformed
     responses. FD has returned both ``conceptData: null`` and a structurally
@@ -398,114 +395,80 @@ def _is_fd_unserved_meal_placeholder(
     )
 
 
-def _validate_fetched_snapshot(
-    fetched: _FetchedFDData,
-    *,
-    expected_meal_ids_by_date: Mapping[date, Iterable[int | str]] | None,
-) -> None:
-    """Fail closed before an authoritative current-menu replacement.
+def _validate_meal_period(response: _FetchedMealPeriod, expected_meal_ids) -> None:
+    """Validate the entire daily meal before any record in it can be published.
 
-    ``fd_refresh_runs`` intentionally model a complete source snapshot, so a
-    partial response must never be allowed to become the latest completed run.
-    Network calls and all validation happen before opening SQLite for writing.
-    Product-like components and explicitly non-student-visible components are
-    intentionally excluded by the established mapper/filtering rules; a
-    malformed *visible* recipe is not safe to silently omit from a replacement
-    snapshot.
+    Empty, well-formed data is classified separately as unpublished. Missing
+    recipes never excuse malformed visible recipes, stations or provenance.
+    The enclosing response's pagination is validated before partitioning.
     """
+    for day in response.payload.days:
+        service_date = _payload_day_date(day)
+        if not response.requested_start <= service_date <= response.requested_end:
+            # The client already rejects these occurrences from persistence.
+            # They do not prove or disprove completeness for this bounded
+            # request, so keep the existing safe range behavior.
+            continue
+        raw_meal_id = day.get("mealPeriodId")
+        if raw_meal_id is not None and canonical_meal_id(raw_meal_id) != response.meal_period_id:
+            raise FDRefreshValidationError(
+                "FD meals payload contains a day for the wrong meal period"
+            )
+        concepts = day.get("conceptData")
+        recipes = day.get("allMenuRecipes")
+        if _is_nonexpected_recipe_placeholder(
+            station_data=concepts,
+            recipes=recipes,
+            meal_period_id=response.meal_period_id,
+            expected_meal_ids=expected_meal_ids,
+        ):
+            continue
+        if not _is_well_formed_station_container(concepts):
+            # ``iter_meal_occurrences`` can technically continue without
+            # station data for compatibility with historical inputs, but
+            # a fresh authoritative replacement must not silently discard
+            # malformed published station rows.  The sole exception is the
+            # official endpoint's explicit ``conceptData: null`` absence.
+            raise FDRefreshValidationError(
+                "FD meals payload has malformed station rows"
+            )
+        if not isinstance(recipes, list) or not all(
+            isinstance(recipe, Mapping) for recipe in recipes
+        ):
+            raise FDRefreshValidationError(
+                "FD meals payload has malformed recipe rows"
+            )
 
-    expected = _normalize_expected_meal_ids(
-        fetched.requested_start,
-        fetched.requested_end,
-        expected_meal_ids_by_date,
-    )
-    visible_counts: Counter[tuple[date, int]] = Counter()
-
-    for response in fetched.meal_periods:
-        for day in response.payload.days:
-            service_date = _payload_day_date(day)
-            if not response.requested_start <= service_date <= response.requested_end:
-                # The client already rejects these occurrences from persistence.
-                # They do not prove or disprove completeness for this bounded
-                # request, so keep the existing safe range behavior.
+    for result in response.mapped.results:
+        occurrence = result.occurrence
+        if occurrence is None:
+            raise FDRefreshValidationError(
+                "FD meals payload produced an occurrence without menu context"
+            )
+        service_date = _occurrence_date(occurrence)
+        if service_date is None:
+            raise FDRefreshValidationError(
+                "FD meals payload produced an occurrence with an invalid menu date"
+            )
+        if not response.requested_start <= service_date <= response.requested_end:
+            continue
+        if canonical_meal_id(occurrence.meal_period_id) != response.meal_period_id:
+            raise FDRefreshValidationError(
+                "FD meals payload produced an occurrence for the wrong meal period"
+            )
+        if result.record is None:
+            if not is_student_visible_component(occurrence.component):
                 continue
-            raw_meal_id = day.get("mealPeriodId")
-            if raw_meal_id is not None and canonical_meal_id(raw_meal_id) != response.meal_period_id:
-                raise FDRefreshValidationError(
-                    "FD meals payload contains a day for the wrong meal period"
-                )
-            concepts = day.get("conceptData")
-            recipes = day.get("allMenuRecipes")
-            if _is_fd_unserved_meal_placeholder(
-                station_data=concepts,
-                recipes=recipes,
-                meal_period_id=response.meal_period_id,
-                expected_meal_ids=expected[service_date],
-            ):
+            diagnostic = result.diagnostic
+            if diagnostic is not None and diagnostic.reason == "unsupported_component_type":
+                # This is an explicit, established non-recipe exclusion;
+                # retaining it avoids weakening the current component-type
+                # boundary while still allowing an otherwise complete menu.
                 continue
-            if not _is_well_formed_station_container(concepts):
-                # ``iter_meal_occurrences`` can technically continue without
-                # station data for compatibility with historical inputs, but
-                # a fresh authoritative replacement must not silently discard
-                # malformed published station rows.  The sole exception is the
-                # official endpoint's explicit ``conceptData: null`` absence.
-                raise FDRefreshValidationError(
-                    "FD meals payload has malformed station rows"
-                )
-            if not isinstance(recipes, list) or not all(
-                isinstance(recipe, Mapping) for recipe in recipes
-            ):
-                raise FDRefreshValidationError(
-                    "FD meals payload has malformed recipe rows"
-                )
-
-        for result in response.mapped.results:
-            occurrence = result.occurrence
-            if occurrence is None:
-                raise FDRefreshValidationError(
-                    "FD meals payload produced an occurrence without menu context"
-                )
-            service_date = _occurrence_date(occurrence)
-            if service_date is None:
-                raise FDRefreshValidationError(
-                    "FD meals payload produced an occurrence with an invalid menu date"
-                )
-            if not response.requested_start <= service_date <= response.requested_end:
-                continue
-            if canonical_meal_id(occurrence.meal_period_id) != response.meal_period_id:
-                raise FDRefreshValidationError(
-                    "FD meals payload produced an occurrence for the wrong meal period"
-                )
-            if result.record is None:
-                if not is_student_visible_component(occurrence.component):
-                    continue
-                diagnostic = result.diagnostic
-                if diagnostic is not None and diagnostic.reason == "unsupported_component_type":
-                    # This is an explicit, established non-recipe exclusion;
-                    # retaining it avoids weakening the current component-type
-                    # boundary while still allowing an otherwise complete menu.
-                    continue
-                reason = diagnostic.reason if diagnostic is not None else "invalid_mapping"
-                raise FDRefreshValidationError(
-                    f"FD meals payload contains an unsafe visible recipe ({reason})"
-                )
-            if is_student_visible_component(occurrence.component):
-                visible_counts[(service_date, response.meal_period_id)] += 1
-
-    missing = tuple(
-        (service_date, meal_id)
-        for service_date in _iter_dates(fetched.requested_start, fetched.requested_end)
-        for meal_id in sorted(expected[service_date])
-        if visible_counts[(service_date, meal_id)] == 0
-    )
-    if missing:
-        rendered = ", ".join(
-            f"{service_date.isoformat()} fd:{meal_id}"
-            for service_date, meal_id in missing
-        )
-        raise FDRefreshValidationError(
-            f"FD meals payload is incomplete for expected menu coverage: {rendered}"
-        )
+            reason = diagnostic.reason if diagnostic is not None else "invalid_mapping"
+            raise FDRefreshValidationError(
+                f"FD meals payload contains an unsafe visible recipe ({reason})"
+            )
 
 
 def _read_catalog_state(path: Path) -> _CatalogState:
@@ -583,27 +546,10 @@ def _read_current_occurrence_state(
         connection = sqlite3.connect(uri, uri=True)
         try:
             rows = connection.execute(
-                """
-                SELECT o.occurrence_key, o.content_signature
-                FROM fd_menu_occurrences AS o
-                JOIN fd_refresh_occurrences AS membership
-                  ON membership.occurrence_id = o.occurrence_id
-                JOIN fd_refresh_runs AS run
-                  ON run.refresh_id = membership.refresh_id
-                WHERE o.service_date BETWEEN ? AND ?
-                  AND run.status = 'complete'
-                  AND run.refresh_id = (
-                      SELECT MAX(latest.refresh_id)
-                      FROM fd_refresh_runs AS latest
-                      WHERE latest.provider = o.provider
-                        AND latest.status = 'complete'
-                        AND latest.requested_start_date <= o.service_date
-                        AND latest.requested_end_date >= o.service_date
-                  )
-                ORDER BY o.occurrence_key, o.content_signature, o.occurrence_id
-                """,
-                (start_date.isoformat(), end_date.isoformat()),
-            ).fetchall()
+                """SELECT o.occurrence_key,o.content_signature FROM fd_menu_occurrences o
+                JOIN fd_refresh_occurrences membership ON membership.occurrence_id=o.occurrence_id
+                """+CURRENT_SCOPE_SQL+" AND o.service_date BETWEEN ? AND ? ORDER BY o.occurrence_key",
+                (start_date.isoformat(),end_date.isoformat())).fetchall()
         finally:
             connection.close()
     except sqlite3.OperationalError as exc:
@@ -667,13 +613,11 @@ def refresh_phelps_catalog(
     time_offset: int = 0,
     expected_meal_ids_by_date: Mapping[date, Iterable[int | str]] | None = None,
 ) -> FDRefreshReport:
-    """Fetch one explicit Phelps window and safely persist a complete snapshot.
+    """Fetch a Phelps window and atomically persist validated daily meals.
 
-    The local current-menu query deliberately follows the latest completed
-    snapshot for a requested date.  Therefore this boundary validates every
-    expected Phelps meal opportunity before starting its short SQLite write
-    transaction.  A failed request, malformed visible recipe, or coverage gap
-    leaves the prior completed snapshot untouched.
+    Each meal/date gets a publication observation. Missing or failed scopes
+    suppress stale availability without deleting historical evidence. Valid
+    scopes remain independently available, even when overall coverage degrades.
     """
 
     _validate_date_range(start_date, end_date)
@@ -687,9 +631,6 @@ def refresh_phelps_catalog(
         end_date,
         observed_at=timestamp,
         time_offset=time_offset,
-    )
-    _validate_fetched_snapshot(
-        fetched,
         expected_meal_ids_by_date=expected_meal_ids_by_date,
     )
     catalog_path = Path(catalog_path).expanduser()
@@ -714,6 +655,7 @@ def refresh_phelps_catalog(
                 requested_start=start_date,
                 requested_end=end_date,
                 observed_at=timestamp,
+                meal_scopes=fetched.meal_scopes,
             )
             inserted = refreshed.catalog.inserted
             unchanged = refreshed.catalog.unchanged
@@ -732,6 +674,7 @@ def refresh_phelps_catalog(
             occurrence_additions = refreshed.occurrence_additions
             occurrence_changes = refreshed.occurrence_changes
             occurrence_removals = refreshed.occurrence_removals
+    expected = _normalize_expected_meal_ids(start_date, end_date, expected_meal_ids_by_date)
     return FDRefreshReport(
         requested_start=fetched.requested_start,
         requested_end=fetched.requested_end,
@@ -756,8 +699,13 @@ def refresh_phelps_catalog(
         occurrence_changes=occurrence_changes,
         occurrence_removals=occurrence_removals,
         final_current_occurrence_count=current_occurrence_count,
-        validated_complete_snapshot=True,
+        validated_complete_snapshot=all(
+            scope.state != 'failed' and (
+                scope.state == 'published' or scope.meal_period_id not in expected[scope.service_date]
+            ) for scope in fetched.meal_scopes
+        ),
         dry_run=dry_run,
+        meal_scopes=fetched.meal_scopes,
     )
 
 
@@ -780,7 +728,8 @@ def format_refresh_report(report: FDRefreshReport) -> str:
             f"catalog path: {report.catalog_path}",
             f"actual populated date range observed: {populated}",
             f"meals fetched: {', '.join(report.meals)} ({report.meal_request_count} bounded requests)",
-            f"authoritative snapshot validation: {'passed' if report.validated_complete_snapshot else 'not run'}",
+            f"requested coverage: {'complete' if report.validated_complete_snapshot else 'degraded'}; accepted scopes individually validated",
+            'meal scopes: '+', '.join(f'{state}={sum(scope.state==state for scope in report.meal_scopes)}' for state in ('published','unpublished','failed')),
             f"FD occurrences: {report.fd_occurrence_count}",
             f"valid mapped student-visible occurrences: {report.valid_mapped_occurrences}",
             f"rejected occurrences: {report.rejected_occurrences} ({rejected})",
@@ -831,7 +780,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"FD nutrition refresh failed: {exc}", file=sys.stderr)
         return 2
     print(format_refresh_report(report))
-    return 0
+    return 0 if report.validated_complete_snapshot else 2
 
 
 if __name__ == "__main__":

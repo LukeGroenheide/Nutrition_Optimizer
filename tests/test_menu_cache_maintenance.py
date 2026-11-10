@@ -188,7 +188,7 @@ class FakeRollingFDClient:
                 recipes_value.append(["Potential Entrée", current.toordinal() * 10 + meal_id])
             rows.append(day)
             current = date.fromordinal(current.toordinal() + 1)
-        return FDMealsPayload.from_payload({"result": rows})
+        return FDMealsPayload.from_payload({"result": rows,"paging":{"totalCount":len(rows),"hasNextPage":False,"hasPreviousPage":False}})
 
 
 class FailingFDClient:
@@ -445,35 +445,15 @@ class MenuCacheMaintenanceTests(unittest.TestCase):
             (0, 0, 0),
         )
 
-    def test_nonexpected_null_recipes_do_not_hide_malformed_station_rows(self) -> None:
-        with self.assertRaisesRegex(FDRefreshValidationError, "malformed station rows"):
-            refresh_menu_cache(
-                catalog_path=self.path,
-                start_date=SUNDAY,
-                days=1,
-                client=FakeRollingFDClient(
-                    malformed_station_rows={(SUNDAY, 1)},
-                    null_recipe_containers={(SUNDAY, 1)},
-                ),
-                observed_at=T1,
-            )
+    def test_nonexpected_null_recipes_do_not_hide_malformed_station_rows(self):
+        result=refresh_menu_cache(catalog_path=self.path,start_date=SUNDAY,days=1,
+            client=FakeRollingFDClient(malformed_station_rows={(SUNDAY,1)},null_recipe_containers={(SUNDAY,1)}),observed_at=T1)
+        with OfficialNutritionCatalog(self.path) as c:
+            self.assertEqual(c.meal_coverage(SUNDAY,1).state,'failed')
+            self.assertTrue(c.list_current_meal_occurrences(SUNDAY,2))
 
-    def test_schema_changed_recipe_row_with_meaningful_data_still_fails_closed(self) -> None:
-        self.seed_current(MONDAY, (1, 2, 3))
-        before = self.digest()
-
-        with self.assertRaisesRegex(FDRefreshValidationError, "malformed recipe rows"):
-            refresh_menu_cache(
-                catalog_path=self.path,
-                start_date=MONDAY,
-                days=1,
-                client=FakeRollingFDClient(
-                    schema_changed_recipe_rows={(MONDAY, 1)},
-                ),
-                observed_at=T2,
-            )
-
-        self.assertEqual(self.digest(), before)
+    def test_schema_changed_recipe_row_with_meaningful_data_still_fails_closed(self):
+        self._assert_isolated_failure(FakeRollingFDClient(schema_changed_recipe_rows={(MONDAY,1)}),'failed')
 
     def test_saturday_and_sunday_use_existing_scheduler_opportunities(self) -> None:
         schedule = expected_menu_opportunities(SATURDAY, SUNDAY)
@@ -487,99 +467,54 @@ class MenuCacheMaintenanceTests(unittest.TestCase):
             [(2, "brunch"), (3, "dinner")],
         )
 
-    def test_partial_one_date_response_preserves_preexisting_cache(self) -> None:
-        self.seed_current(MONDAY, (1, 2, 3))
-        before = self.digest()
+    def _assert_isolated_failure(self,client,state):
+        self.seed_current(MONDAY,(1,2,3))
+        with OfficialNutritionCatalog(self.path) as c:
+            old=c.list_current_meal_occurrences(MONDAY,1)
+            self.assertTrue(old)
+            old_id=old[0].occurrence_id
+        result=refresh_menu_cache(catalog_path=self.path,start_date=MONDAY,days=1,client=client,observed_at=T2)
+        self.assertFalse(result.refresh.validated_complete_snapshot)
+        with OfficialNutritionCatalog(self.path) as c:
+            scope=c.meal_coverage(MONDAY,1)
+            self.assertEqual(scope.state,state);self.assertTrue(scope.stale)
+            self.assertFalse(c.list_current_meal_occurrences(MONDAY,1))
+            self.assertEqual(c.get_occurrence_by_id(old_id),old[0])
+            self.assertTrue(c.list_current_meal_occurrences(MONDAY,2))
+            self.assertTrue(c.list_current_meal_occurrences(MONDAY,3))
+            self.assertEqual(c._connection.execute('pragma foreign_key_check').fetchall(),[])
+        status=menu_coverage_status(catalog_path=self.path,start_date=MONDAY,days=1)
+        self.assertEqual(next(i for i in status.items if i.meal_id==1).coverage,'stale')
 
-        with self.assertRaisesRegex(FDRefreshValidationError, "incomplete"):
-            refresh_menu_cache(
-                catalog_path=self.path,
-                start_date=MONDAY,
-                client=FakeRollingFDClient(omitted={(MONDAY, 1)}),
-                observed_at=T2,
-            )
+    def test_partial_one_date_response_preserves_preexisting_cache(self):
+        self._assert_isolated_failure(FakeRollingFDClient(omitted={(MONDAY,1)}),'unpublished')
 
-        self.assertEqual(before, self.digest())
-        status = menu_coverage_status(catalog_path=self.path, start_date=MONDAY, days=1)
-        self.assertEqual(
-            next(item for item in status.items if item.meal_id == 1).coverage,
-            "present",
-        )
+    def test_malformed_visible_recipe_preserves_preexisting_cache(self):
+        self._assert_isolated_failure(FakeRollingFDClient(malformed={(MONDAY,1)}),'failed')
 
-    def test_malformed_visible_recipe_preserves_preexisting_cache(self) -> None:
-        self.seed_current(MONDAY, (1, 2, 3))
-        before = self.digest()
+    def test_malformed_station_row_with_recipe_data_preserves_preexisting_cache(self):
+        self._assert_isolated_failure(FakeRollingFDClient(malformed_station_rows={(MONDAY,1)}),'failed')
 
-        with self.assertRaisesRegex(FDRefreshValidationError, "unsafe visible recipe"):
-            refresh_menu_cache(
-                catalog_path=self.path,
-                start_date=MONDAY,
-                client=FakeRollingFDClient(malformed={(MONDAY, 1)}),
-                observed_at=T2,
-            )
+    def test_null_recipe_container_for_expected_breakfast_preserves_preexisting_cache(self):
+        self._assert_isolated_failure(FakeRollingFDClient(null_station_placeholders={(MONDAY,1)},null_recipe_containers={(MONDAY,1)}),'failed')
 
-        self.assertEqual(before, self.digest())
+    def test_empty_expected_response_never_destructively_clears_cache(self):
+        self._assert_isolated_failure(FakeRollingFDClient(empty={(MONDAY,1)}),'unpublished')
 
-    def test_malformed_station_row_with_recipe_data_preserves_preexisting_cache(self) -> None:
-        self.seed_current(MONDAY, (1, 2, 3))
-        before = self.digest()
-
-        with self.assertRaisesRegex(FDRefreshValidationError, "malformed station rows"):
-            refresh_menu_cache(
-                catalog_path=self.path,
-                start_date=MONDAY,
-                client=FakeRollingFDClient(malformed_station_rows={(MONDAY, 1)}),
-                observed_at=T2,
-            )
-
-        self.assertEqual(before, self.digest())
-
-    def test_null_recipe_container_for_expected_breakfast_preserves_preexisting_cache(self) -> None:
-        self.seed_current(MONDAY, (1, 2, 3))
-        before = self.digest()
-
-        with self.assertRaisesRegex(FDRefreshValidationError, "malformed recipe rows"):
-            refresh_menu_cache(
-                catalog_path=self.path,
-                start_date=MONDAY,
-                client=FakeRollingFDClient(
-                    null_station_placeholders={(MONDAY, 1)},
-                    null_recipe_containers={(MONDAY, 1)},
-                ),
-                observed_at=T2,
-            )
-
-        self.assertEqual(before, self.digest())
-
-    def test_empty_expected_response_never_destructively_clears_cache(self) -> None:
-        self.seed_current(MONDAY, (1, 2, 3))
-        before = self.digest()
-
-        with self.assertRaisesRegex(FDRefreshValidationError, "incomplete"):
-            refresh_menu_cache(
-                catalog_path=self.path,
-                start_date=MONDAY,
-                client=FakeRollingFDClient(empty={(MONDAY, 1)}),
-                observed_at=T2,
-            )
-
-        self.assertEqual(before, self.digest())
-
-    def test_network_failure_preserves_preexisting_cache(self) -> None:
-        self.seed_current(MONDAY, (1, 2, 3))
-        before = self.digest()
-        client = FailingFDClient()
-
-        with self.assertRaises(FDMealPlannerError):
-            refresh_menu_cache(
-                catalog_path=self.path,
-                start_date=MONDAY,
-                client=client,
-                observed_at=T2,
-            )
-
-        self.assertEqual(client.calls, 1)
-        self.assertEqual(before, self.digest())
+    def test_network_failure_preserves_preexisting_cache(self):
+        self.seed_current(MONDAY,(1,2,3))
+        with OfficialNutritionCatalog(self.path) as c:
+            old=[c.list_current_meal_occurrences(MONDAY,m)[0] for m in (1,2,3)]
+        client=FailingFDClient()
+        result=refresh_menu_cache(catalog_path=self.path,start_date=MONDAY,days=1,client=client,observed_at=T2)
+        self.assertEqual(client.calls,3)
+        self.assertFalse(result.refresh.validated_complete_snapshot)
+        with OfficialNutritionCatalog(self.path) as c:
+            for m,prior in zip((1,2,3),old):
+                self.assertEqual(c.meal_coverage(MONDAY,m).state,'failed')
+                self.assertTrue(c.meal_coverage(MONDAY,m).stale)
+                self.assertFalse(c.list_current_meal_occurrences(MONDAY,m))
+                self.assertEqual(c.get_occurrence_by_id(prior.occurrence_id),prior)
 
     def test_refresh_does_not_create_plan_dispatch_application_or_intake(self) -> None:
         refresh_menu_cache(

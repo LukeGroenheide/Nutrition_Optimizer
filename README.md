@@ -8,7 +8,10 @@ Nutrition_Optimizer is a personal dining recommendation and meal-reporting syste
 - Schedules breakfast, lunch, dinner, or Sunday brunch recommendations when the dining calendar and current menu allow them.
 - Sends recommendations and receives conversational meal reports through an optional BlueBubbles messaging integration.
 - Shows human-friendly visual portions while retaining exact official-serving quantities for calculation and persistence.
-- Supports plan-relative reports such as “I ate everything you recommended,” with clarification for uncertain exceptions.
+- Supports plan-relative reports such as “I ate everything you recommended,” with clarification for uncertain exceptions and explicit confirmation before intake commits.
+- Answers recommendation questions without treating them as consumption reports, and uses the optimizer for requested meal changes.
+- Sends an evening summary separating food versus goals, shake extras, and total intake.
+- Provides a disposable terminal field lab using the production pipeline, real OpenClaw interpretation, simulated time, checkpoints, and recorded message transport.
 - Applies a narrow personal food policy to recommendation candidates, including explicit exclusions and a separately marked derived estimate.
 - Tracks confirmed meals and shakes in actual daily nutrient totals.
 
@@ -33,7 +36,7 @@ flowchart TD
 
 The local catalog is the source for menu eligibility and official nutrition snapshots. The optimizer computes a meal from configured targets and authoritative intake, then persists the plan before delivery.
 
-For an incoming report, Nutrition_Optimizer prepares a bounded task, meal context, and response schema. OpenClaw invokes a configurable semantic model, which returns a structured interpretation; the deterministic boundaries do not depend on a particular model. Deterministic Python validates food identity, menu eligibility, and authoritative quantities before calculating nutrition and writing intake. Python owns targets, recommendation logic, and persisted application state. **The LLM interprets; Python decides what is valid and what gets recorded.** This lets users report meals conversationally while keeping nutrition calculations and state changes under explicit, testable rules.
+For an incoming report, Nutrition_Optimizer prepares a bounded task, meal context, and response schema. OpenClaw invokes a configurable semantic model, which returns a structured interpretation; the deterministic boundaries do not depend on a particular model. Deterministic Python validates food identity, menu eligibility, and authoritative quantities before calculating nutrition, freezing a proposal, and committing intake only after valid confirmation. Python owns targets, recommendation logic, and persisted application state. **The LLM interprets; Python decides what is valid and what gets recorded.** This lets users report meals conversationally while keeping nutrition calculations and state changes under explicit, testable rules.
 
 ## Key engineering decisions
 
@@ -50,7 +53,7 @@ For an incoming report, Nutrition_Optimizer prepares a bounded task, meal contex
 2. The user replies, “I ate the eggs and half the oatmeal; I skipped the fruit.”
 3. The semantic layer proposes the foods and quantities expressed in that message.
 4. Python validates each proposal against the active breakfast plan and official serving definitions, then asks for clarification if anything remains uncertain.
-5. An accepted report is persisted once. Later recommendations use authoritative meal intake; actual daily totals also include any separately confirmed shake intake.
+5. The application presents the proposed intake for confirmation. A valid approval commits it once; later recommendations use confirmed meal intake. Unresolved earlier delivered meals must be resolved first. Actual daily totals also include separately confirmed shake intake.
 
 This example is synthetic; no personal messages or contacts are included in the repository.
 
@@ -69,16 +72,20 @@ python3 -m venv .venv
 .venv/bin/python -m unittest discover -s tests
 ```
 
-The database command creates `data/state/nutrition.sqlite3` and applies the current schema (v14); it does not download menus. The database and downloaded menus are local runtime data ignored by Git. To inspect the public menu refresh command without writing state, run `.venv/bin/python -m nutrition_optimizer.fdmealplanner.menu_cache --help`. A real refresh uses `refresh-menu-cache` and makes requests to FDMealPlanner; it requires the upstream service to be available.
+The database command creates `data/state/nutrition.sqlite3` and applies the current schema (v24); it does not download menus. The database and downloaded menus are local runtime data ignored by Git. To inspect the public menu refresh command without writing state, run `.venv/bin/python -m nutrition_optimizer.fdmealplanner.menu_cache --help`. A real refresh uses `refresh-menu-cache` and makes requests to FDMealPlanner; it requires the upstream service to be available.
 
-The tests use local fixtures and mocks rather than a live dining or messaging service. Coverage includes migrations, recommendation logic, meal and report lifecycle, semantic authority boundaries, portion presentation, shake intake, and persistence. In this public tree: **762 tests ran, 1 skipped, 0 failures**. The skipped test needs a populated local Phelps catalog; it is optional and never modifies that original database.
+The tests use local fixtures and mocks rather than a live dining or messaging service. Coverage includes migrations, recommendation logic, meal and report lifecycle, semantic authority boundaries, portion presentation, shake intake, and persistence. Some optional integration checks require a populated local Phelps catalog or the local OpenClaw schema compiler; these skip when their prerequisites are unavailable. The catalog check never modifies the original database.
+
+See [the field-lab guide](docs/field-lab.md) for interactive testing without external message delivery. Historical synthetic model benchmark artifacts are included separately under `benchmarks/`; their recorded model choices and source hashes describe those experiments, not the current runtime. The semantic defaults are `openai/gpt-6-luna` with `high` reasoning.
 
 ## Optional messaging deployment
 
 The local core needs no environment file. For the BlueBubbles/OpenClaw integration, copy `.env.example` to a private `.env`, replace the example values, and load it into the service environment. The example file is documentation; Python does not automatically read it. The integration requires a reachable BlueBubbles server, the selected chat or sender filter, a local OpenClaw CLI and configured gateway, and explicit daily targets. The OpenClaw executable path can be supplied through `NUTRITION_OPTIMIZER_OPENCLAW_PATH`; its source default reflects the original personal host. An unused optional OpenAI API interpreter also exists, but the current messaging receiver uses OpenClaw.
 
-The files in `systemd/` are deployment examples using `/opt/nutrition-optimizer` and a dedicated service account. Adjust paths, account, environment-file location, and any network tunnel dependencies for your host before installing them. They are not needed to develop or test the project. Do not commit a populated `.env`, runtime database, conversation log, or service credential.
+The files in `systemd/` reflect the original personal host paths and service account. Adjust paths, account, environment-file location, and any network tunnel dependencies for your host before installing them. They are not needed to develop or test the project. Do not commit a populated `.env`, runtime database, conversation log, or service credential.
 
 ## Project status
 
-Completed V1 personal production project. Nutrition_Optimizer is deployed for one personal workflow and demonstrates a working end-to-end system with tested authority boundaries.
+Personal production project with ongoing adversarial and user-led field testing. Nutrition_Optimizer is deployed for one personal workflow and demonstrates a working end-to-end system with tested authority boundaries.
+
+The public history contains curated source snapshots. Private development history, personal field-test conversations, saved runs, runtime databases, credentials, and deployment receipts are not published. Production release verification remains attached to its original local source and database history; publishing a snapshot does not deploy it.

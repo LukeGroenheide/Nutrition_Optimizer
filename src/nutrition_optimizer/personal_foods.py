@@ -16,6 +16,41 @@ from .nutrition.models import (
 DERIVED_BISCUIT_PROVIDER = "personal_derived_estimate"
 _BISCUIT_ESTIMATE_VERSION = "luke-biscuit-v1"
 _BISCUIT_PARENT_NAME = "biscuits and gravy"
+# Explicitly selected dishes, matched by stable provider identities and exact names.
+_EXCLUDED_MENU_DISHES = {
+    "Jackfruit BBQ": ("7:181:75037",),
+    "Impossible Burger": ("7:181:72412",),
+    "Impossible Chicken Nuggets": ("7:181:65852",),
+    "Hot Honey Plant Based Chicken": ("7:181:75659",),
+    "Lemon Garlic Plant-Based Chicken": ("7:181:72642",),
+    "Plant Based General Tso's Chicken": ("7:181:68236",),
+    "Plant Based Chicken Pesto": ("7:181:72633",),
+    "Vegan Chicken Filet Sandwich": ("7:181:63852",),
+    "Vegetarian Southwest Lime Chicken": ("7:181:61047",),
+    "Honey Garlic Plant Based Meatballs": ("7:181:65207",),
+    "Plant Based Gochujang Meatballs": ("7:181:61083",),
+    "Plant Based Meatballs and Spaghetti": ("7:181:56296",),
+    "Plant Based Beef Bolognese": ("7:181:56293", "7:181:76637"),
+    "Plant Based Marsala": ("7:181:72645",),
+    "Grilled Za'atar Plant Based Steak": ("7:181:75030",),
+    "Hot Honey Plant Based Meati Cutlet": ("7:181:70590",),
+    "Cauliflower Steaks with Plant Based Chorizo": ("7:181:70852",),
+    "Smothered Vegan Patty": ("7:181:55092",),
+    "Vegetarian Atomic Rooster Wrap": ("7:181:61721",),
+    "Vegetarian Rodeo Wraps": ("7:181:61037",),
+    "Vegan Jambalaya": ("7:181:68985",),
+    "Vegan Spicy Pakora": ("7:181:63205",),
+    "Vegan Sweet Potato Hash": ("7:181:75968",),
+    "Vegetarian Pot Pie-HC-Res": ("7:181:75594", "7:181:76020"),
+    "Veggie Pizza": ("7:181:75382", "7:181:75786"),
+}
+_EXCLUDED_MENU_IDENTITIES = frozenset(
+    ("FDMealPlanner", "component", identity)
+    for identities in _EXCLUDED_MENU_DISHES.values() for identity in identities
+)
+_EXCLUDED_DISH_NAMES = frozenset(
+    " ".join(re.findall(r"[a-z0-9]+", name.casefold())) for name in _EXCLUDED_MENU_DISHES
+) | {"vegetarian pot pie"}
 
 
 def is_biscuit_parent(occurrence: FDMenuOccurrence) -> bool:
@@ -28,9 +63,14 @@ def is_biscuit_parent(occurrence: FDMenuOccurrence) -> bool:
 
 
 def is_personally_excluded(record: NutritionRecord) -> bool:
-    """Exclude genuine plant-based egg/sausage substitutes by food identity."""
+    """Recommendation-only personal exclusions; reporting remains unrestricted."""
 
     name = " ".join(re.findall(r"[a-z0-9]+", record.name.casefold()))
+    if name in _EXCLUDED_DISH_NAMES or any(
+        (record.provenance.provider, identity.kind, identity.value) in _EXCLUDED_MENU_IDENTITIES
+        for identity in record.provenance.identifiers
+    ):
+        return True
     qualifier = r"(?:vegan|plant based|meatless|vegetarian|veggie|beyond(?: meat)?|impossible)"
     nearby = r"(?:\s+(?:scrambled|liquid|breakfast|style)){0,2}\s+"
     return bool(

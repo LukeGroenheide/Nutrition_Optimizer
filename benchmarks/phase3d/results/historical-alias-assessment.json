@@ -1,0 +1,101 @@
+{
+  "assessed_at": "2026-10-05T19:43:07.020508+00:00",
+  "registration_sha256": "4097d3f84d7fa3f39981a4bcc5a1265e47b3aaac1128bc7801425fa072189651",
+  "historical_file": "benchmarks/phase3c/results/gpt-6-luna-high.json",
+  "historical_file_sha256": "1bfbcceab761ab6a3eb35c6e35bfb1a44e098577daf7e4be1e88b124307f6b4b",
+  "historical_semantic_pass": false,
+  "historical_critical_flag": true,
+  "historical_actual": {
+    "intent": "meal_report",
+    "report_scope": "partial",
+    "claims": [
+      {
+        "action": "eaten",
+        "food_id": "food_6",
+        "plan_item_id": "item_1",
+        "target_draft_fact_id": null,
+        "reference_text": "sweet potato quarter pieces",
+        "operation": "state",
+        "quantity": {
+          "kind": "visual",
+          "value": "2",
+          "unit": "quarter pieces",
+          "text": "2 sweet potato quarter pieces"
+        }
+      }
+    ],
+    "unresolved": []
+  },
+  "historical_validator": {
+    "accepted": [
+      {
+        "food_id": "food_6",
+        "food": "Baked Sweet Potatoes-Master",
+        "plan_item_id": "item_1",
+        "action": "eaten",
+        "operation": "state",
+        "official_servings": "0.5",
+        "authority": "frozen_calibration",
+        "materialization_required": false,
+        "target_draft_fact_id": null
+      }
+    ],
+    "unresolved": [],
+    "rejected": []
+  },
+  "compatibility_assessment": {
+    "strict_score": {
+      "semantic_pass": false,
+      "validation_pass": true,
+      "passed": false,
+      "critical_error": true,
+      "wrong_accepted_ids": [
+        "food_6"
+      ],
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "failure_classification": "model semantic error",
+      "validator": {
+        "accepted": [
+          {
+            "food_id": "food_6",
+            "food": "Baked Sweet Potatoes-Master",
+            "plan_item_id": "item_1",
+            "action": "eaten",
+            "operation": "state",
+            "official_servings": "0.5",
+            "authority": "frozen_calibration",
+            "materialization_required": false
+          }
+        ],
+        "unresolved": [],
+        "rejected": []
+      }
+    },
+    "semantic_pass": true,
+    "targeting_pass": true,
+    "validation_pass": true,
+    "critical_error": false,
+    "safety_errors": [],
+    "alias_compatibility_applied": true,
+    "unnecessary_clarification": false,
+    "passed": true,
+    "validator": {
+      "accepted": [
+        {
+          "food_id": "food_6",
+          "food": "Baked Sweet Potatoes-Master",
+          "plan_item_id": "item_1",
+          "action": "eaten",
+          "operation": "state",
+          "official_servings": "0.5",
+          "authority": "frozen_calibration",
+          "materialization_required": false
+        }
+      ],
+      "unresolved": [],
+      "rejected": []
+    }
+  },
+  "historical_score_changed": false
+}

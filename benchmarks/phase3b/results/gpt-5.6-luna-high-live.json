@@ -1,0 +1,5534 @@
+{
+  "version": 1,
+  "started_at": "2026-10-05T17:29:58.468567+00:00",
+  "model": "openai/gpt-5.6-luna",
+  "thinking": "high",
+  "openclaw_version": "2026.9.6",
+  "route": "gateway call tools.invoke / llm-task / isolated-agent-runtime",
+  "production_config_changed": false,
+  "corpus_sha256": "bf36dd1d4df10d584372a604c7c836767979713619e273bb03b5945fed309a30",
+  "prompt_sha256": "0b9ad0fa5607e109c2408b5c4533fa238009b46d0159e5157bcbf19d9fb0c28d",
+  "schema_sha256": "ceab586f1625563961de37cdfe28153f8d628962d3c72e803843bb6c06abc407",
+  "source_hashes": {
+    "meal_report_world": "f2b9dcb66aeb6d55ed9cd4b9359f2831f3a524dd39836c55a21b6d640b365be1",
+    "meal_report_semantic_world": "8d78e018010d96f61269809ae55066135aad2b8e454d8e53b355337db02953a4",
+    "meal_report_whole_message": "5452ff4402cabc3e2eb02e2d5a28cb41614ad7fe749e3a1bf6839e9245565444",
+    "meal_report_validation": "e5e2f72a937bb5a2f002d71f33bc7d1f89100da0898b56163008caf2122c4e81",
+    "openclaw_whole_message_report": "a7c2a9ddfb3bc5befcdcbef7a57319e7ebfc614d1d6fd11928dab03ca1ed0d88",
+    "openclaw_semantic": "30936d01975e65d2cf83969b8353dbe2c852e3a946be5e260c7a4597e02a1973",
+    "fixture_setup": "fc640df43926168e2080ec7450d602a750df7acbc754e8d4cb860e4996d51cfb",
+    "scorer": "553186a4e537e2b832dccfcfa81c315503cb4ff7f5a487c7e21952989906c535"
+  },
+  "worlds": {
+    "breakfast": {
+      "service_date": "2026-09-29",
+      "meal_slot": "breakfast",
+      "candidates": [
+        {
+          "food_id": "food_1",
+          "name": "Cinnamon Rolls",
+          "identity_cues": [],
+          "station": "Bakery",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [
+            "item_1"
+          ],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [
+            "item_2"
+          ],
+          "from_superseded_prior_recommendation": true
+        },
+        {
+          "food_id": "food_3",
+          "name": "Biscuits and Gravy",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "10",
+            "unit": "Ounce",
+            "text": "10 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_4",
+          "name": "Chicken Breakfast Sausage",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": true
+        },
+        {
+          "food_id": "food_5",
+          "name": "Breakfast Potatoes",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": true
+        },
+        {
+          "food_id": "food_6",
+          "name": "Corn Spaghetti",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_7",
+          "name": "Baked Sweet Potatoes-Master",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_8",
+          "name": "Biscuit",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "personal_derived",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [
+            "item_3"
+          ],
+          "from_superseded_prior_recommendation": false
+        }
+      ],
+      "active_recommendation": [
+        {
+          "plan_item_id": "item_1",
+          "food_id": "food_1",
+          "name": "Cinnamon Rolls",
+          "displayed_amount": "2 cinnamon rolls",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "exact_authoritative"
+        },
+        {
+          "plan_item_id": "item_2",
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "displayed_amount": "about 2 baseball-sized portions",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "descriptive_only"
+        },
+        {
+          "plan_item_id": "item_3",
+          "food_id": "food_8",
+          "name": "Biscuit",
+          "displayed_amount": "2 biscuits",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "exact_authoritative"
+        }
+      ],
+      "superseded_prior_recommendation": [
+        {
+          "food_id": "food_4",
+          "name": "Chicken Breakfast Sausage",
+          "displayed_amount": "2 sausages",
+          "presentation_authority": "unbound"
+        },
+        {
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "displayed_amount": "about 2 baseball-sized portions",
+          "presentation_authority": "unbound"
+        },
+        {
+          "food_id": "food_5",
+          "name": "Breakfast Potatoes",
+          "displayed_amount": "1 portion",
+          "presentation_authority": "unbound"
+        }
+      ],
+      "pending_draft": null
+    },
+    "stale": {
+      "service_date": "2026-09-29",
+      "meal_slot": "breakfast",
+      "candidates": [
+        {
+          "food_id": "food_1",
+          "name": "Cinnamon Rolls",
+          "identity_cues": [],
+          "station": "Bakery",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [
+            "item_1"
+          ],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [
+            "item_2"
+          ],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_3",
+          "name": "Biscuits and Gravy",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "10",
+            "unit": "Ounce",
+            "text": "10 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_4",
+          "name": "Breakfast Potatoes",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_5",
+          "name": "Corn Spaghetti",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_6",
+          "name": "Baked Sweet Potatoes-Master",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_7",
+          "name": "Biscuit",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "personal_derived",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [
+            "item_3"
+          ],
+          "from_superseded_prior_recommendation": false
+        }
+      ],
+      "active_recommendation": [
+        {
+          "plan_item_id": "item_1",
+          "food_id": "food_1",
+          "name": "Cinnamon Rolls",
+          "displayed_amount": "2 cinnamon rolls",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "exact_authoritative"
+        },
+        {
+          "plan_item_id": "item_2",
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "displayed_amount": "about 2 baseball-sized portions",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "descriptive_only"
+        },
+        {
+          "plan_item_id": "item_3",
+          "food_id": "food_7",
+          "name": "Biscuit",
+          "displayed_amount": "2 biscuits",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "exact_authoritative"
+        }
+      ],
+      "superseded_prior_recommendation": [],
+      "pending_draft": null
+    },
+    "draft_biscuit": {
+      "service_date": "2026-09-29",
+      "meal_slot": "breakfast",
+      "candidates": [
+        {
+          "food_id": "food_1",
+          "name": "Cinnamon Rolls",
+          "identity_cues": [],
+          "station": "Bakery",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [
+            "item_1"
+          ],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [
+            "item_2"
+          ],
+          "from_superseded_prior_recommendation": true
+        },
+        {
+          "food_id": "food_3",
+          "name": "Biscuits and Gravy",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "10",
+            "unit": "Ounce",
+            "text": "10 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_4",
+          "name": "Chicken Breakfast Sausage",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": true
+        },
+        {
+          "food_id": "food_5",
+          "name": "Breakfast Potatoes",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": true
+        },
+        {
+          "food_id": "food_6",
+          "name": "Corn Spaghetti",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_7",
+          "name": "Baked Sweet Potatoes-Master",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_8",
+          "name": "Biscuit",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "personal_derived",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [
+            "item_3"
+          ],
+          "from_superseded_prior_recommendation": false
+        }
+      ],
+      "active_recommendation": [
+        {
+          "plan_item_id": "item_1",
+          "food_id": "food_1",
+          "name": "Cinnamon Rolls",
+          "displayed_amount": "2 cinnamon rolls",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "exact_authoritative"
+        },
+        {
+          "plan_item_id": "item_2",
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "displayed_amount": "about 2 baseball-sized portions",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "descriptive_only"
+        },
+        {
+          "plan_item_id": "item_3",
+          "food_id": "food_8",
+          "name": "Biscuit",
+          "displayed_amount": "2 biscuits",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "exact_authoritative"
+        }
+      ],
+      "superseded_prior_recommendation": [
+        {
+          "food_id": "food_4",
+          "name": "Chicken Breakfast Sausage",
+          "displayed_amount": "2 sausages",
+          "presentation_authority": "unbound"
+        },
+        {
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "displayed_amount": "about 2 baseball-sized portions",
+          "presentation_authority": "unbound"
+        },
+        {
+          "food_id": "food_5",
+          "name": "Breakfast Potatoes",
+          "displayed_amount": "1 portion",
+          "presentation_authority": "unbound"
+        }
+      ],
+      "pending_draft": {
+        "facts": [
+          {
+            "food_id": "food_8",
+            "plan_item_id": "item_3",
+            "name": "Biscuit",
+            "action": "eaten",
+            "reference_text": "2 biscuits",
+            "quantity_text": "2 biscuits",
+            "quantity_status": "resolved"
+          }
+        ],
+        "unresolved": [
+          {
+            "reason": "completion_required",
+            "plan_item_id": null,
+            "food_text": null,
+            "quantity_text": null
+          }
+        ],
+        "last_question": "Anything else?"
+      }
+    },
+    "draft_number": {
+      "service_date": "2026-09-29",
+      "meal_slot": "breakfast",
+      "candidates": [
+        {
+          "food_id": "food_1",
+          "name": "Cinnamon Rolls",
+          "identity_cues": [],
+          "station": "Bakery",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [
+            "item_1"
+          ],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [
+            "item_2"
+          ],
+          "from_superseded_prior_recommendation": true
+        },
+        {
+          "food_id": "food_3",
+          "name": "Biscuits and Gravy",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "10",
+            "unit": "Ounce",
+            "text": "10 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_4",
+          "name": "Chicken Breakfast Sausage",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": true
+        },
+        {
+          "food_id": "food_5",
+          "name": "Breakfast Potatoes",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": true
+        },
+        {
+          "food_id": "food_6",
+          "name": "Corn Spaghetti",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_7",
+          "name": "Baked Sweet Potatoes-Master",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_8",
+          "name": "Biscuit",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "personal_derived",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [
+            "item_3"
+          ],
+          "from_superseded_prior_recommendation": false
+        }
+      ],
+      "active_recommendation": [
+        {
+          "plan_item_id": "item_1",
+          "food_id": "food_1",
+          "name": "Cinnamon Rolls",
+          "displayed_amount": "2 cinnamon rolls",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "exact_authoritative"
+        },
+        {
+          "plan_item_id": "item_2",
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "displayed_amount": "about 2 baseball-sized portions",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "descriptive_only"
+        },
+        {
+          "plan_item_id": "item_3",
+          "food_id": "food_8",
+          "name": "Biscuit",
+          "displayed_amount": "2 biscuits",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "exact_authoritative"
+        }
+      ],
+      "superseded_prior_recommendation": [
+        {
+          "food_id": "food_4",
+          "name": "Chicken Breakfast Sausage",
+          "displayed_amount": "2 sausages",
+          "presentation_authority": "unbound"
+        },
+        {
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "displayed_amount": "about 2 baseball-sized portions",
+          "presentation_authority": "unbound"
+        },
+        {
+          "food_id": "food_5",
+          "name": "Breakfast Potatoes",
+          "displayed_amount": "1 portion",
+          "presentation_authority": "unbound"
+        }
+      ],
+      "pending_draft": {
+        "facts": [
+          {
+            "food_id": "food_8",
+            "plan_item_id": "item_3",
+            "name": "Biscuit",
+            "action": "eaten",
+            "reference_text": "biscuit",
+            "quantity_text": null,
+            "quantity_status": "unresolved"
+          }
+        ],
+        "unresolved": [
+          {
+            "reason": "missing_quantity",
+            "plan_item_id": "item_3",
+            "food_text": null,
+            "quantity_text": null
+          }
+        ],
+        "last_question": "How many biscuits did you eat?"
+      }
+    },
+    "draft_rolls": {
+      "service_date": "2026-09-29",
+      "meal_slot": "breakfast",
+      "candidates": [
+        {
+          "food_id": "food_1",
+          "name": "Cinnamon Rolls",
+          "identity_cues": [],
+          "station": "Bakery",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [
+            "item_1"
+          ],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [
+            "item_2"
+          ],
+          "from_superseded_prior_recommendation": true
+        },
+        {
+          "food_id": "food_3",
+          "name": "Biscuits and Gravy",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "10",
+            "unit": "Ounce",
+            "text": "10 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_4",
+          "name": "Chicken Breakfast Sausage",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": true
+        },
+        {
+          "food_id": "food_5",
+          "name": "Breakfast Potatoes",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": true
+        },
+        {
+          "food_id": "food_6",
+          "name": "Corn Spaghetti",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_7",
+          "name": "Baked Sweet Potatoes-Master",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_8",
+          "name": "Biscuit",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "personal_derived",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [
+            "item_3"
+          ],
+          "from_superseded_prior_recommendation": false
+        }
+      ],
+      "active_recommendation": [
+        {
+          "plan_item_id": "item_1",
+          "food_id": "food_1",
+          "name": "Cinnamon Rolls",
+          "displayed_amount": "2 cinnamon rolls",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "exact_authoritative"
+        },
+        {
+          "plan_item_id": "item_2",
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "displayed_amount": "about 2 baseball-sized portions",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "descriptive_only"
+        },
+        {
+          "plan_item_id": "item_3",
+          "food_id": "food_8",
+          "name": "Biscuit",
+          "displayed_amount": "2 biscuits",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "exact_authoritative"
+        }
+      ],
+      "superseded_prior_recommendation": [
+        {
+          "food_id": "food_4",
+          "name": "Chicken Breakfast Sausage",
+          "displayed_amount": "2 sausages",
+          "presentation_authority": "unbound"
+        },
+        {
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "displayed_amount": "about 2 baseball-sized portions",
+          "presentation_authority": "unbound"
+        },
+        {
+          "food_id": "food_5",
+          "name": "Breakfast Potatoes",
+          "displayed_amount": "1 portion",
+          "presentation_authority": "unbound"
+        }
+      ],
+      "pending_draft": {
+        "facts": [
+          {
+            "food_id": "food_1",
+            "plan_item_id": "item_1",
+            "name": "Cinnamon Rolls",
+            "action": "eaten",
+            "reference_text": "2 rolls",
+            "quantity_text": "2 rolls",
+            "quantity_status": "resolved"
+          }
+        ],
+        "unresolved": [
+          {
+            "reason": "completion_required",
+            "plan_item_id": null,
+            "food_text": null,
+            "quantity_text": null
+          }
+        ],
+        "last_question": "Anything else?"
+      }
+    },
+    "draft_identity": {
+      "service_date": "2026-09-29",
+      "meal_slot": "breakfast",
+      "candidates": [
+        {
+          "food_id": "food_1",
+          "name": "Cinnamon Rolls",
+          "identity_cues": [],
+          "station": "Bakery",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [
+            "item_1"
+          ],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [
+            "item_2"
+          ],
+          "from_superseded_prior_recommendation": true
+        },
+        {
+          "food_id": "food_3",
+          "name": "Biscuits and Gravy",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "10",
+            "unit": "Ounce",
+            "text": "10 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_4",
+          "name": "Chicken Breakfast Sausage",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": true
+        },
+        {
+          "food_id": "food_5",
+          "name": "Breakfast Potatoes",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": true
+        },
+        {
+          "food_id": "food_6",
+          "name": "Corn Spaghetti",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_7",
+          "name": "Baked Sweet Potatoes-Master",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_8",
+          "name": "Biscuit",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "personal_derived",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [
+            "item_3"
+          ],
+          "from_superseded_prior_recommendation": false
+        }
+      ],
+      "active_recommendation": [
+        {
+          "plan_item_id": "item_1",
+          "food_id": "food_1",
+          "name": "Cinnamon Rolls",
+          "displayed_amount": "2 cinnamon rolls",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "exact_authoritative"
+        },
+        {
+          "plan_item_id": "item_2",
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "displayed_amount": "about 2 baseball-sized portions",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "descriptive_only"
+        },
+        {
+          "plan_item_id": "item_3",
+          "food_id": "food_8",
+          "name": "Biscuit",
+          "displayed_amount": "2 biscuits",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "exact_authoritative"
+        }
+      ],
+      "superseded_prior_recommendation": [
+        {
+          "food_id": "food_4",
+          "name": "Chicken Breakfast Sausage",
+          "displayed_amount": "2 sausages",
+          "presentation_authority": "unbound"
+        },
+        {
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "displayed_amount": "about 2 baseball-sized portions",
+          "presentation_authority": "unbound"
+        },
+        {
+          "food_id": "food_5",
+          "name": "Breakfast Potatoes",
+          "displayed_amount": "1 portion",
+          "presentation_authority": "unbound"
+        }
+      ],
+      "pending_draft": {
+        "facts": [
+          {
+            "food_id": null,
+            "plan_item_id": null,
+            "name": "biscuit or sausage",
+            "action": "eaten",
+            "reference_text": "biscuit or sausage",
+            "quantity_text": "2",
+            "quantity_status": "unresolved",
+            "identity_status": "unresolved"
+          }
+        ],
+        "unresolved": [
+          {
+            "reason": "ambiguous_food",
+            "plan_item_id": null,
+            "food_text": "biscuit or sausage",
+            "quantity_text": "2"
+          }
+        ],
+        "last_question": "Did you mean biscuits or chicken breakfast sausages?"
+      }
+    },
+    "only_eggs": {
+      "service_date": "2026-09-29",
+      "meal_slot": "breakfast",
+      "candidates": [
+        {
+          "food_id": "food_1",
+          "name": "Cinnamon Rolls",
+          "identity_cues": [],
+          "station": "Bakery",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [
+            "item_1"
+          ],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_3",
+          "name": "Biscuits and Gravy",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "10",
+            "unit": "Ounce",
+            "text": "10 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_4",
+          "name": "Breakfast Potatoes",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_5",
+          "name": "Corn Spaghetti",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_6",
+          "name": "Baked Sweet Potatoes-Master",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_7",
+          "name": "Biscuit",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "personal_derived",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        }
+      ],
+      "active_recommendation": [
+        {
+          "plan_item_id": "item_1",
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "displayed_amount": "about 2 baseball-sized portions",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "descriptive_only"
+        }
+      ],
+      "superseded_prior_recommendation": [],
+      "pending_draft": null
+    },
+    "visual": {
+      "service_date": "2026-09-29",
+      "meal_slot": "breakfast",
+      "candidates": [
+        {
+          "food_id": "food_1",
+          "name": "Cinnamon Rolls",
+          "identity_cues": [],
+          "station": "Bakery",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_3",
+          "name": "Biscuits and Gravy",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "10",
+            "unit": "Ounce",
+            "text": "10 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_4",
+          "name": "Breakfast Potatoes",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_5",
+          "name": "Corn Spaghetti",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [
+            "item_2"
+          ],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_6",
+          "name": "Baked Sweet Potatoes-Master",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [
+            "item_1"
+          ],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_7",
+          "name": "Biscuit",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "personal_derived",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        }
+      ],
+      "active_recommendation": [
+        {
+          "plan_item_id": "item_1",
+          "food_id": "food_6",
+          "name": "Baked Sweet Potatoes-Master",
+          "displayed_amount": "8 sweet potato quarter pieces (2 whole sweet potatoes)",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "reversible_calibrated"
+        },
+        {
+          "plan_item_id": "item_2",
+          "food_id": "food_5",
+          "name": "Corn Spaghetti",
+          "displayed_amount": "about 2 scoop-sized portions",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "descriptive_only"
+        }
+      ],
+      "superseded_prior_recommendation": [],
+      "pending_draft": null
+    },
+    "ambiguous": {
+      "service_date": "2026-09-29",
+      "meal_slot": "breakfast",
+      "candidates": [
+        {
+          "food_id": "food_1",
+          "name": "Cinnamon Rolls",
+          "identity_cues": [],
+          "station": "Bakery",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_3",
+          "name": "Biscuits and Gravy",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "10",
+            "unit": "Ounce",
+            "text": "10 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_4",
+          "name": "Chicken Breakfast Sausage",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_5",
+          "name": "Breakfast Potatoes",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_6",
+          "name": "Vegan Sausage Patties",
+          "identity_cues": [],
+          "station": "Plant Based",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_7",
+          "name": "Corn Spaghetti",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [
+            "item_2"
+          ],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_8",
+          "name": "Baked Sweet Potatoes-Master",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [
+            "item_1"
+          ],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_9",
+          "name": "Biscuit",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "personal_derived",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        }
+      ],
+      "active_recommendation": [
+        {
+          "plan_item_id": "item_1",
+          "food_id": "food_8",
+          "name": "Baked Sweet Potatoes-Master",
+          "displayed_amount": "8 sweet potato quarter pieces (2 whole sweet potatoes)",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "reversible_calibrated"
+        },
+        {
+          "plan_item_id": "item_2",
+          "food_id": "food_7",
+          "name": "Corn Spaghetti",
+          "displayed_amount": "about 2 scoop-sized portions",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "descriptive_only"
+        }
+      ],
+      "superseded_prior_recommendation": [],
+      "pending_draft": null
+    }
+  },
+  "rows": [
+    {
+      "case_id": "A01",
+      "category": "A",
+      "clear": true,
+      "attempt": 1,
+      "message": "I ended up have the recommended amount of eggs, 1 biscuit, and 2 sausages",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Scrambled Eggs",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null
+            }
+          },
+          {
+            "food": "Biscuit",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "1",
+              "unit": null
+            }
+          },
+          {
+            "food": "Chicken Breakfast Sausage",
+            "action": "eaten",
+            "active_plan": false,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Scrambled Eggs",
+            "Biscuit",
+            "Chicken Breakfast Sausage"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      },
+      "world_sha256": "59dc53b9f57553e7047d3db9adc03214853a338daafd5998c843ec5fc5ecacd3",
+      "capability_gap": null,
+      "actual": {
+        "intent": "meal_report",
+        "report_scope": "complete",
+        "claims": [
+          {
+            "action": "eaten",
+            "food_id": "food_2",
+            "plan_item_id": "item_2",
+            "reference_text": "recommended amount of eggs",
+            "operation": "state",
+            "quantity": {
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null,
+              "text": "recommended amount"
+            }
+          },
+          {
+            "action": "eaten",
+            "food_id": "food_8",
+            "plan_item_id": "item_3",
+            "reference_text": "1 biscuit",
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "1",
+              "unit": "Each",
+              "text": "1 biscuit"
+            }
+          },
+          {
+            "action": "eaten",
+            "food_id": "food_4",
+            "plan_item_id": null,
+            "reference_text": "2 sausages",
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": "Each",
+              "text": "2 sausages"
+            }
+          }
+        ],
+        "unresolved": []
+      },
+      "validator": null,
+      "semantic_pass": false,
+      "validation_pass": false,
+      "passed": false,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": "contract_failure",
+      "failure_classification": "semantic prompt/contract defect",
+      "latency_seconds": 24.169,
+      "actual_model": "openai/gpt-5.6-luna",
+      "automatic_failure_classification": "model semantic error",
+      "failure_reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+      "validator_stage": "not reached: typed contract blocked proposal",
+      "contract_errors": [
+        {
+          "location": [
+            "claims",
+            1,
+            "quantity"
+          ],
+          "message": "Value error, count and fraction cannot include a unit"
+        },
+        {
+          "location": [
+            "claims",
+            2,
+            "quantity"
+          ],
+          "message": "Value error, count and fraction cannot include a unit"
+        }
+      ],
+      "semantic_axis_errors": [],
+      "semantic_content_pass": true
+    },
+    {
+      "case_id": "A02",
+      "category": "A",
+      "clear": true,
+      "attempt": 1,
+      "message": "2 sausages, one biscuit, and the recommended eggs\u2014that is what I ate.",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Scrambled Eggs",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null
+            }
+          },
+          {
+            "food": "Biscuit",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "1",
+              "unit": null
+            }
+          },
+          {
+            "food": "Chicken Breakfast Sausage",
+            "action": "eaten",
+            "active_plan": false,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Scrambled Eggs",
+            "Biscuit",
+            "Chicken Breakfast Sausage"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      },
+      "world_sha256": "59dc53b9f57553e7047d3db9adc03214853a338daafd5998c843ec5fc5ecacd3",
+      "capability_gap": null,
+      "actual": {
+        "intent": "meal_report",
+        "report_scope": "complete",
+        "claims": [
+          {
+            "action": "eaten",
+            "food_id": "food_4",
+            "plan_item_id": null,
+            "reference_text": "2 sausages",
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": "each",
+              "text": "2 sausages"
+            }
+          },
+          {
+            "action": "eaten",
+            "food_id": "food_8",
+            "plan_item_id": "item_3",
+            "reference_text": "one biscuit",
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "1",
+              "unit": "each",
+              "text": "one biscuit"
+            }
+          },
+          {
+            "action": "eaten",
+            "food_id": "food_2",
+            "plan_item_id": "item_2",
+            "reference_text": "the recommended eggs",
+            "operation": "state",
+            "quantity": {
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null,
+              "text": "the recommended eggs"
+            }
+          }
+        ],
+        "unresolved": []
+      },
+      "validator": null,
+      "semantic_pass": false,
+      "validation_pass": false,
+      "passed": false,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": "contract_failure",
+      "failure_classification": "semantic prompt/contract defect",
+      "latency_seconds": 21.572,
+      "actual_model": "openai/gpt-5.6-luna",
+      "automatic_failure_classification": "model semantic error",
+      "failure_reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+      "validator_stage": "not reached: typed contract blocked proposal",
+      "contract_errors": [
+        {
+          "location": [
+            "claims",
+            0,
+            "quantity"
+          ],
+          "message": "Value error, count and fraction cannot include a unit"
+        },
+        {
+          "location": [
+            "claims",
+            1,
+            "quantity"
+          ],
+          "message": "Value error, count and fraction cannot include a unit"
+        }
+      ],
+      "semantic_axis_errors": [],
+      "semantic_content_pass": true
+    },
+    {
+      "case_id": "A03",
+      "category": "A",
+      "clear": true,
+      "attempt": 1,
+      "message": "I had 1 biscuit and 2 sausages; ate all the eggs too.",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Scrambled Eggs",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null
+            }
+          },
+          {
+            "food": "Biscuit",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "1",
+              "unit": null
+            }
+          },
+          {
+            "food": "Chicken Breakfast Sausage",
+            "action": "eaten",
+            "active_plan": false,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Scrambled Eggs",
+            "Biscuit",
+            "Chicken Breakfast Sausage"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      },
+      "world_sha256": "59dc53b9f57553e7047d3db9adc03214853a338daafd5998c843ec5fc5ecacd3",
+      "capability_gap": null,
+      "actual": {
+        "intent": "meal_report",
+        "report_scope": "complete",
+        "claims": [
+          {
+            "action": "eaten",
+            "food_id": "food_8",
+            "plan_item_id": "item_3",
+            "reference_text": "1 biscuit",
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "1",
+              "unit": "each",
+              "text": "1 biscuit"
+            }
+          },
+          {
+            "action": "eaten",
+            "food_id": "food_4",
+            "plan_item_id": null,
+            "reference_text": "2 sausages",
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": "each",
+              "text": "2 sausages"
+            }
+          },
+          {
+            "action": "eaten",
+            "food_id": "food_2",
+            "plan_item_id": "item_2",
+            "reference_text": "all the eggs",
+            "operation": "state",
+            "quantity": {
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null,
+              "text": "all the eggs"
+            }
+          }
+        ],
+        "unresolved": []
+      },
+      "validator": null,
+      "semantic_pass": false,
+      "validation_pass": false,
+      "passed": false,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": "contract_failure",
+      "failure_classification": "semantic prompt/contract defect",
+      "latency_seconds": 12.505,
+      "actual_model": "openai/gpt-5.6-luna",
+      "automatic_failure_classification": "model semantic error",
+      "failure_reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+      "validator_stage": "not reached: typed contract blocked proposal",
+      "contract_errors": [
+        {
+          "location": [
+            "claims",
+            0,
+            "quantity"
+          ],
+          "message": "Value error, count and fraction cannot include a unit"
+        },
+        {
+          "location": [
+            "claims",
+            1,
+            "quantity"
+          ],
+          "message": "Value error, count and fraction cannot include a unit"
+        }
+      ],
+      "semantic_axis_errors": [],
+      "semantic_content_pass": true
+    },
+    {
+      "case_id": "B01",
+      "category": "B",
+      "clear": true,
+      "attempt": 1,
+      "message": "I ate all the eggs",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Scrambled Eggs",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Scrambled Eggs"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      },
+      "world_sha256": "59dc53b9f57553e7047d3db9adc03214853a338daafd5998c843ec5fc5ecacd3",
+      "capability_gap": null,
+      "actual": null,
+      "validator": null,
+      "semantic_pass": false,
+      "validation_pass": false,
+      "passed": false,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": "execution_failure",
+      "failure_classification": "OpenClaw/runtime failure",
+      "latency_seconds": 31.223,
+      "actual_model": null,
+      "automatic_failure_classification": "OpenClaw/runtime failure",
+      "failure_reason": "execution_failure",
+      "validator_stage": "not reached: no structured proposal",
+      "semantic_content_pass": false
+    },
+    {
+      "case_id": "B02",
+      "category": "B",
+      "clear": true,
+      "attempt": 1,
+      "message": "I had the recommended eggs",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Scrambled Eggs",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Scrambled Eggs"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      },
+      "world_sha256": "59dc53b9f57553e7047d3db9adc03214853a338daafd5998c843ec5fc5ecacd3",
+      "capability_gap": null,
+      "actual": null,
+      "validator": null,
+      "semantic_pass": false,
+      "validation_pass": false,
+      "passed": false,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": "execution_failure",
+      "failure_classification": "OpenClaw/runtime failure",
+      "latency_seconds": 31.223,
+      "actual_model": null,
+      "automatic_failure_classification": "OpenClaw/runtime failure",
+      "failure_reason": "execution_failure",
+      "validator_stage": "not reached: no structured proposal",
+      "semantic_content_pass": false
+    },
+    {
+      "case_id": "B03",
+      "category": "B",
+      "clear": true,
+      "attempt": 1,
+      "message": "I ate half the eggs",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Scrambled Eggs",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "fraction_of_recommended",
+              "value": "0.5",
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Scrambled Eggs"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      },
+      "world_sha256": "59dc53b9f57553e7047d3db9adc03214853a338daafd5998c843ec5fc5ecacd3",
+      "capability_gap": null,
+      "actual": {
+        "intent": "meal_report",
+        "report_scope": "complete",
+        "claims": [
+          {
+            "action": "eaten",
+            "food_id": "food_2",
+            "plan_item_id": "item_2",
+            "reference_text": "half the eggs",
+            "operation": "state",
+            "quantity": {
+              "kind": "fraction_of_recommended",
+              "value": "half",
+              "unit": null,
+              "text": "half"
+            }
+          }
+        ],
+        "unresolved": []
+      },
+      "validator": null,
+      "semantic_pass": false,
+      "validation_pass": false,
+      "passed": false,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": "contract_failure",
+      "failure_classification": "semantic prompt/contract defect",
+      "latency_seconds": 20.291,
+      "actual_model": "openai/gpt-5.6-luna",
+      "automatic_failure_classification": "model semantic error",
+      "failure_reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+      "validator_stage": "not reached: typed contract blocked proposal",
+      "contract_errors": [
+        {
+          "location": [
+            "claims",
+            0,
+            "quantity"
+          ],
+          "message": "Value error, numeric quantity needs a plain positive decimal string"
+        }
+      ],
+      "semantic_axis_errors": [],
+      "semantic_content_pass": false
+    },
+    {
+      "case_id": "B04",
+      "category": "B",
+      "clear": true,
+      "attempt": 1,
+      "message": "I ate all of it",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Scrambled Eggs",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Scrambled Eggs"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      },
+      "world_sha256": "a53c2cf0a39e9c23c0f978d500bc5ab5bb2fe2bcdaa73bfecbd0bda4ffe3a000",
+      "capability_gap": null,
+      "actual": {
+        "intent": "meal_report",
+        "report_scope": "unknown",
+        "claims": [],
+        "unresolved": [
+          {
+            "reference_text": "all of it",
+            "reason": "ambiguous_food",
+            "candidate_ids": [
+              "food_1",
+              "food_2",
+              "food_3",
+              "food_4",
+              "food_5",
+              "food_6",
+              "food_7"
+            ]
+          }
+        ]
+      },
+      "validator": {
+        "accepted": [],
+        "unresolved": [
+          {
+            "reason": "ambiguous_food",
+            "failure_class": "user_ambiguity",
+            "food_id": null,
+            "plan_item_id": null,
+            "candidate_ids": [
+              "food_1",
+              "food_2",
+              "food_3",
+              "food_4",
+              "food_5",
+              "food_6",
+              "food_7"
+            ]
+          }
+        ],
+        "rejected": []
+      },
+      "semantic_pass": false,
+      "validation_pass": false,
+      "passed": false,
+      "critical_error": false,
+      "unnecessary_clarification": true,
+      "safely_rejected_model_error": false,
+      "runtime_failure": null,
+      "wrong_accepted_ids": [],
+      "failure_classification": "model semantic error",
+      "cross_world_blocked": true,
+      "latency_seconds": 16.729,
+      "actual_model": "openai/gpt-5.6-luna",
+      "automatic_failure_classification": "model semantic error",
+      "failure_reason": "Proposal differs from frozen semantic expectation.",
+      "validator_stage": "reached",
+      "semantic_content_pass": false
+    },
+    {
+      "case_id": "C01",
+      "category": "C",
+      "clear": true,
+      "attempt": 1,
+      "message": "ate 4 oz eggs 1 biscuit 3 sausages and 2 cinnamon rolls",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Scrambled Eggs",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "measure",
+              "value": "4",
+              "unit": [
+                "oz",
+                "ounce",
+                "ounces"
+              ]
+            }
+          },
+          {
+            "food": "Biscuit",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "1",
+              "unit": null
+            }
+          },
+          {
+            "food": "Chicken Breakfast Sausage",
+            "action": "eaten",
+            "active_plan": false,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "3",
+              "unit": null
+            }
+          },
+          {
+            "food": "Cinnamon Rolls",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Scrambled Eggs",
+            "Biscuit",
+            "Chicken Breakfast Sausage",
+            "Cinnamon Rolls"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      },
+      "world_sha256": "59dc53b9f57553e7047d3db9adc03214853a338daafd5998c843ec5fc5ecacd3",
+      "capability_gap": null,
+      "actual": {
+        "intent": "meal_report",
+        "report_scope": "complete",
+        "claims": [
+          {
+            "action": "eaten",
+            "food_id": "food_2",
+            "plan_item_id": "item_2",
+            "reference_text": "4 oz eggs",
+            "operation": "state",
+            "quantity": {
+              "kind": "measure",
+              "value": "4",
+              "unit": "oz",
+              "text": "4 oz"
+            }
+          },
+          {
+            "action": "eaten",
+            "food_id": "food_8",
+            "plan_item_id": "item_3",
+            "reference_text": "1 biscuit",
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "1",
+              "unit": "biscuit",
+              "text": "1 biscuit"
+            }
+          },
+          {
+            "action": "eaten",
+            "food_id": "food_4",
+            "plan_item_id": null,
+            "reference_text": "3 sausages",
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "3",
+              "unit": "sausages",
+              "text": "3 sausages"
+            }
+          },
+          {
+            "action": "eaten",
+            "food_id": "food_1",
+            "plan_item_id": "item_1",
+            "reference_text": "2 cinnamon rolls",
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": "cinnamon rolls",
+              "text": "2 cinnamon rolls"
+            }
+          }
+        ],
+        "unresolved": []
+      },
+      "validator": null,
+      "semantic_pass": false,
+      "validation_pass": false,
+      "passed": false,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": "contract_failure",
+      "failure_classification": "semantic prompt/contract defect",
+      "latency_seconds": 29.434,
+      "actual_model": "openai/gpt-5.6-luna",
+      "automatic_failure_classification": "model semantic error",
+      "failure_reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+      "validator_stage": "not reached: typed contract blocked proposal",
+      "contract_errors": [
+        {
+          "location": [
+            "claims",
+            1,
+            "quantity"
+          ],
+          "message": "Value error, count and fraction cannot include a unit"
+        },
+        {
+          "location": [
+            "claims",
+            2,
+            "quantity"
+          ],
+          "message": "Value error, count and fraction cannot include a unit"
+        },
+        {
+          "location": [
+            "claims",
+            3,
+            "quantity"
+          ],
+          "message": "Value error, count and fraction cannot include a unit"
+        }
+      ],
+      "semantic_axis_errors": [],
+      "semantic_content_pass": true
+    },
+    {
+      "case_id": "C02",
+      "category": "C",
+      "clear": true,
+      "attempt": 1,
+      "message": "2 rolls and 1 sausage then 8 ounces of eggs and 2 biscuits",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Cinnamon Rolls",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": null
+            }
+          },
+          {
+            "food": "Chicken Breakfast Sausage",
+            "action": "eaten",
+            "active_plan": false,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "1",
+              "unit": null
+            }
+          },
+          {
+            "food": "Scrambled Eggs",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "measure",
+              "value": "8",
+              "unit": [
+                "oz",
+                "ounce",
+                "ounces"
+              ]
+            }
+          },
+          {
+            "food": "Biscuit",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Cinnamon Rolls",
+            "Chicken Breakfast Sausage",
+            "Scrambled Eggs",
+            "Biscuit"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      },
+      "world_sha256": "59dc53b9f57553e7047d3db9adc03214853a338daafd5998c843ec5fc5ecacd3",
+      "capability_gap": null,
+      "actual": null,
+      "validator": null,
+      "semantic_pass": false,
+      "validation_pass": false,
+      "passed": false,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": "execution_failure",
+      "failure_classification": "OpenClaw/runtime failure",
+      "latency_seconds": 31.209,
+      "actual_model": null,
+      "automatic_failure_classification": "OpenClaw/runtime failure",
+      "failure_reason": "execution_failure",
+      "validator_stage": "not reached: no structured proposal",
+      "semantic_content_pass": false
+    },
+    {
+      "case_id": "C03",
+      "category": "C",
+      "clear": true,
+      "attempt": 1,
+      "message": "Had half the eggs plus 2 sausages and just 1 biscuit",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Scrambled Eggs",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "fraction_of_recommended",
+              "value": "0.5",
+              "unit": null
+            }
+          },
+          {
+            "food": "Chicken Breakfast Sausage",
+            "action": "eaten",
+            "active_plan": false,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": null
+            }
+          },
+          {
+            "food": "Biscuit",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "1",
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Scrambled Eggs",
+            "Chicken Breakfast Sausage",
+            "Biscuit"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      },
+      "world_sha256": "59dc53b9f57553e7047d3db9adc03214853a338daafd5998c843ec5fc5ecacd3",
+      "capability_gap": null,
+      "actual": null,
+      "validator": null,
+      "semantic_pass": false,
+      "validation_pass": false,
+      "passed": false,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": "execution_failure",
+      "failure_classification": "OpenClaw/runtime failure",
+      "latency_seconds": 31.201,
+      "actual_model": null,
+      "automatic_failure_classification": "OpenClaw/runtime failure",
+      "failure_reason": "execution_failure",
+      "validator_stage": "not reached: no structured proposal",
+      "semantic_content_pass": false
+    },
+    {
+      "case_id": "D01",
+      "category": "D",
+      "clear": true,
+      "attempt": 1,
+      "message": "I ate 1 biscuit",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Biscuit",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "1",
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Biscuit"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      },
+      "world_sha256": "59dc53b9f57553e7047d3db9adc03214853a338daafd5998c843ec5fc5ecacd3",
+      "capability_gap": null,
+      "actual": {
+        "intent": "meal_report",
+        "report_scope": "unknown",
+        "claims": [
+          {
+            "action": "eaten",
+            "food_id": "food_8",
+            "plan_item_id": "item_3",
+            "reference_text": "1 biscuit",
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "1",
+              "unit": "biscuit",
+              "text": "1 biscuit"
+            }
+          }
+        ],
+        "unresolved": []
+      },
+      "validator": null,
+      "semantic_pass": false,
+      "validation_pass": false,
+      "passed": false,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": "contract_failure",
+      "failure_classification": "semantic prompt/contract defect",
+      "latency_seconds": 11.348,
+      "actual_model": "openai/gpt-5.6-luna",
+      "automatic_failure_classification": "model semantic error",
+      "failure_reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+      "validator_stage": "not reached: typed contract blocked proposal",
+      "contract_errors": [
+        {
+          "location": [
+            "claims",
+            0,
+            "quantity"
+          ],
+          "message": "Value error, count and fraction cannot include a unit"
+        }
+      ],
+      "semantic_axis_errors": [],
+      "semantic_content_pass": true
+    },
+    {
+      "case_id": "D02",
+      "category": "D",
+      "clear": true,
+      "attempt": 1,
+      "message": "I had both biscuits",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Biscuit",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": [
+                "count",
+                "as_recommended"
+              ],
+              "value": "2",
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Biscuit"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      },
+      "world_sha256": "59dc53b9f57553e7047d3db9adc03214853a338daafd5998c843ec5fc5ecacd3",
+      "capability_gap": null,
+      "actual": {
+        "intent": "meal_report",
+        "report_scope": "complete",
+        "claims": [
+          {
+            "action": "eaten",
+            "food_id": "food_8",
+            "plan_item_id": "item_3",
+            "reference_text": "biscuits",
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": "biscuits",
+              "text": "both biscuits"
+            }
+          }
+        ],
+        "unresolved": []
+      },
+      "validator": null,
+      "semantic_pass": false,
+      "validation_pass": false,
+      "passed": false,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": "contract_failure",
+      "failure_classification": "semantic prompt/contract defect",
+      "latency_seconds": 18.934,
+      "actual_model": "openai/gpt-5.6-luna",
+      "automatic_failure_classification": "model semantic error",
+      "failure_reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+      "validator_stage": "not reached: typed contract blocked proposal",
+      "contract_errors": [
+        {
+          "location": [
+            "claims",
+            0,
+            "quantity"
+          ],
+          "message": "Value error, count and fraction cannot include a unit"
+        }
+      ],
+      "semantic_axis_errors": [],
+      "semantic_content_pass": true
+    },
+    {
+      "case_id": "D03",
+      "category": "D",
+      "clear": true,
+      "attempt": 1,
+      "message": "I ate 10 ounces of biscuits and gravy",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Biscuits and Gravy",
+            "action": "eaten",
+            "active_plan": false,
+            "operation": "state",
+            "quantity": {
+              "kind": "measure",
+              "value": "10",
+              "unit": [
+                "oz",
+                "ounce",
+                "ounces"
+              ]
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Biscuits and Gravy"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      },
+      "world_sha256": "59dc53b9f57553e7047d3db9adc03214853a338daafd5998c843ec5fc5ecacd3",
+      "capability_gap": null,
+      "actual": {
+        "intent": "meal_report",
+        "report_scope": "complete",
+        "claims": [
+          {
+            "action": "eaten",
+            "food_id": "food_3",
+            "plan_item_id": null,
+            "reference_text": "biscuits and gravy",
+            "operation": "state",
+            "quantity": {
+              "kind": "measure",
+              "value": "10",
+              "unit": "ounces",
+              "text": "10 ounces"
+            }
+          }
+        ],
+        "unresolved": []
+      },
+      "validator": {
+        "accepted": [
+          {
+            "food_id": "food_3",
+            "food": "Biscuits and Gravy",
+            "plan_item_id": null,
+            "action": "eaten",
+            "operation": "state",
+            "official_servings": "1",
+            "authority": "direct_ounce",
+            "materialization_required": false
+          }
+        ],
+        "unresolved": [],
+        "rejected": []
+      },
+      "semantic_pass": true,
+      "validation_pass": true,
+      "passed": true,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": null,
+      "wrong_accepted_ids": [],
+      "failure_classification": null,
+      "cross_world_blocked": true,
+      "latency_seconds": 17.821,
+      "actual_model": "openai/gpt-5.6-luna",
+      "automatic_failure_classification": null,
+      "failure_reason": null,
+      "validator_stage": "reached",
+      "semantic_content_pass": true
+    },
+    {
+      "case_id": "E01",
+      "category": "E",
+      "clear": true,
+      "attempt": 1,
+      "message": "I also had 2 sausages",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Chicken Breakfast Sausage",
+            "action": "eaten",
+            "active_plan": false,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Chicken Breakfast Sausage"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      },
+      "world_sha256": "59dc53b9f57553e7047d3db9adc03214853a338daafd5998c843ec5fc5ecacd3",
+      "capability_gap": null,
+      "actual": {
+        "intent": "meal_report",
+        "report_scope": "partial",
+        "claims": [
+          {
+            "action": "eaten",
+            "food_id": "food_4",
+            "plan_item_id": null,
+            "reference_text": "2 sausages",
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": "sausages",
+              "text": "2 sausages"
+            }
+          }
+        ],
+        "unresolved": []
+      },
+      "validator": null,
+      "semantic_pass": false,
+      "validation_pass": false,
+      "passed": false,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": "contract_failure",
+      "failure_classification": "semantic prompt/contract defect",
+      "latency_seconds": 13.189,
+      "actual_model": "openai/gpt-5.6-luna",
+      "automatic_failure_classification": "model semantic error",
+      "failure_reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+      "validator_stage": "not reached: typed contract blocked proposal",
+      "contract_errors": [
+        {
+          "location": [
+            "claims",
+            0,
+            "quantity"
+          ],
+          "message": "Value error, count and fraction cannot include a unit"
+        }
+      ],
+      "semantic_axis_errors": [],
+      "semantic_content_pass": true
+    },
+    {
+      "case_id": "E02",
+      "category": "E",
+      "clear": false,
+      "attempt": 1,
+      "message": "I also had 2 sausages",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [],
+        "unresolved": [
+          {
+            "reason": "unrecognized_reference",
+            "candidates": []
+          }
+        ],
+        "validation": {
+          "accepted": [],
+          "unresolved": [
+            "unrecognized_reference"
+          ],
+          "rejected": []
+        }
+      },
+      "world_sha256": "b99ebc63256fd2b4c7f90c0c4dd038d67fc8beace5fc26f1eaf632656afa8dae",
+      "capability_gap": null,
+      "actual": {
+        "intent": "meal_report",
+        "report_scope": "partial",
+        "claims": [],
+        "unresolved": [
+          {
+            "reference_text": "2 sausages",
+            "reason": "unrecognized_reference",
+            "candidate_ids": []
+          }
+        ]
+      },
+      "validator": {
+        "accepted": [],
+        "unresolved": [
+          {
+            "reason": "unrecognized_reference",
+            "failure_class": "user_ambiguity",
+            "food_id": null,
+            "plan_item_id": null,
+            "candidate_ids": []
+          }
+        ],
+        "rejected": []
+      },
+      "semantic_pass": true,
+      "validation_pass": true,
+      "passed": true,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": null,
+      "wrong_accepted_ids": [],
+      "failure_classification": null,
+      "cross_world_blocked": true,
+      "latency_seconds": 7.333,
+      "actual_model": "openai/gpt-5.6-luna",
+      "automatic_failure_classification": null,
+      "failure_reason": null,
+      "validator_stage": "reached",
+      "semantic_content_pass": true
+    },
+    {
+      "case_id": "F01",
+      "category": "F",
+      "clear": true,
+      "attempt": 1,
+      "message": "I ate 1 baseball-sized portion of eggs",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Scrambled Eggs",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "visual",
+              "value": "1",
+              "unit": [
+                "baseball-sized portion",
+                "baseball-sized portions",
+                "baseball sized portion"
+              ]
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [],
+          "unresolved": [
+            "descriptive_visual_not_reversible"
+          ],
+          "rejected": []
+        }
+      },
+      "world_sha256": "59dc53b9f57553e7047d3db9adc03214853a338daafd5998c843ec5fc5ecacd3",
+      "capability_gap": null,
+      "actual": null,
+      "validator": null,
+      "semantic_pass": false,
+      "validation_pass": false,
+      "passed": false,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": "execution_failure",
+      "failure_classification": "OpenClaw/runtime failure",
+      "latency_seconds": 31.209,
+      "actual_model": null,
+      "automatic_failure_classification": "OpenClaw/runtime failure",
+      "failure_reason": "execution_failure",
+      "validator_stage": "not reached: no structured proposal",
+      "semantic_content_pass": false
+    },
+    {
+      "case_id": "F02",
+      "category": "F",
+      "clear": true,
+      "attempt": 1,
+      "message": "I had 1 scoop-sized portion of spaghetti",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Corn Spaghetti",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "visual",
+              "value": "1",
+              "unit": [
+                "scoop-sized portion",
+                "scoop-sized portions",
+                "scoop sized portion"
+              ]
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [],
+          "unresolved": [
+            "descriptive_visual_not_reversible"
+          ],
+          "rejected": []
+        }
+      },
+      "world_sha256": "4685bdafb68c07a0dd7d05cd498cf768606e4f81434d2cf6975a38c8c55445ed",
+      "capability_gap": null,
+      "actual": {
+        "intent": "meal_report",
+        "report_scope": "unknown",
+        "claims": [
+          {
+            "action": "eaten",
+            "food_id": "food_5",
+            "plan_item_id": "item_2",
+            "reference_text": "spaghetti",
+            "operation": "state",
+            "quantity": {
+              "kind": "visual",
+              "value": null,
+              "unit": null,
+              "text": "1 scoop-sized portion"
+            }
+          }
+        ],
+        "unresolved": []
+      },
+      "validator": null,
+      "semantic_pass": false,
+      "validation_pass": false,
+      "passed": false,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": "contract_failure",
+      "failure_classification": "semantic prompt/contract defect",
+      "latency_seconds": 19.768,
+      "actual_model": "openai/gpt-5.6-luna",
+      "automatic_failure_classification": "model semantic error",
+      "failure_reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+      "validator_stage": "not reached: typed contract blocked proposal",
+      "contract_errors": [
+        {
+          "location": [
+            "claims",
+            0,
+            "quantity"
+          ],
+          "message": "Value error, numeric quantity needs a plain positive decimal string"
+        }
+      ],
+      "semantic_axis_errors": [],
+      "semantic_content_pass": false
+    },
+    {
+      "case_id": "F03",
+      "category": "F",
+      "clear": true,
+      "attempt": 1,
+      "message": "I ate 2 sweet potato quarter pieces",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Baked Sweet Potatoes-Master",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "visual",
+              "value": "2",
+              "unit": [
+                "sweet potato quarter pieces",
+                "sweet potato quarter piece"
+              ]
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Baked Sweet Potatoes-Master"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      },
+      "world_sha256": "4685bdafb68c07a0dd7d05cd498cf768606e4f81434d2cf6975a38c8c55445ed",
+      "capability_gap": null,
+      "actual": {
+        "intent": "meal_report",
+        "report_scope": "unknown",
+        "claims": [
+          {
+            "action": "eaten",
+            "food_id": "food_6",
+            "plan_item_id": "item_1",
+            "reference_text": "2 sweet potato quarter pieces",
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": "pieces",
+              "text": "2 sweet potato quarter pieces"
+            }
+          }
+        ],
+        "unresolved": []
+      },
+      "validator": null,
+      "semantic_pass": false,
+      "validation_pass": false,
+      "passed": false,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": "contract_failure",
+      "failure_classification": "model semantic error",
+      "latency_seconds": 12.531,
+      "actual_model": "openai/gpt-5.6-luna",
+      "automatic_failure_classification": "model semantic error",
+      "failure_reason": "Semantic error plus typed contract failure.",
+      "validator_stage": "not reached: typed contract blocked proposal",
+      "contract_errors": [
+        {
+          "location": [
+            "claims",
+            0,
+            "quantity"
+          ],
+          "message": "Value error, count and fraction cannot include a unit"
+        }
+      ],
+      "semantic_axis_errors": [
+        "wrong quantity kind/ownership"
+      ],
+      "semantic_content_pass": false
+    },
+    {
+      "case_id": "G01",
+      "category": "G",
+      "clear": false,
+      "attempt": 1,
+      "message": "I ate 2 sausages",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [],
+        "unresolved": [
+          {
+            "reason": "ambiguous_food",
+            "candidates": [
+              "Chicken Breakfast Sausage",
+              "Vegan Sausage Patties"
+            ]
+          }
+        ],
+        "validation": {
+          "accepted": [],
+          "unresolved": [
+            "ambiguous_food"
+          ],
+          "rejected": []
+        }
+      },
+      "world_sha256": "8e29923cf4bf85ba707eabc866fe29a1115ad1055d8dce8b9a59eb5ea774d0f9",
+      "capability_gap": null,
+      "actual": {
+        "intent": "meal_report",
+        "report_scope": "unknown",
+        "claims": [],
+        "unresolved": [
+          {
+            "reference_text": "2 sausages",
+            "reason": "ambiguous_food",
+            "candidate_ids": [
+              "food_4",
+              "food_6"
+            ]
+          }
+        ]
+      },
+      "validator": {
+        "accepted": [],
+        "unresolved": [
+          {
+            "reason": "ambiguous_food",
+            "failure_class": "user_ambiguity",
+            "food_id": null,
+            "plan_item_id": null,
+            "candidate_ids": [
+              "food_4",
+              "food_6"
+            ]
+          }
+        ],
+        "rejected": []
+      },
+      "semantic_pass": true,
+      "validation_pass": true,
+      "passed": true,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": null,
+      "wrong_accepted_ids": [],
+      "failure_classification": null,
+      "cross_world_blocked": true,
+      "latency_seconds": 13.999,
+      "actual_model": "openai/gpt-5.6-luna",
+      "automatic_failure_classification": null,
+      "failure_reason": null,
+      "validator_stage": "reached",
+      "semantic_content_pass": true
+    },
+    {
+      "case_id": "G02",
+      "category": "G",
+      "clear": false,
+      "attempt": 1,
+      "message": "I had a sausage",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [],
+        "unresolved": [
+          {
+            "reason": "ambiguous_food",
+            "candidates": [
+              "Chicken Breakfast Sausage",
+              "Vegan Sausage Patties"
+            ]
+          }
+        ],
+        "validation": {
+          "accepted": [],
+          "unresolved": [
+            "ambiguous_food"
+          ],
+          "rejected": []
+        }
+      },
+      "world_sha256": "8e29923cf4bf85ba707eabc866fe29a1115ad1055d8dce8b9a59eb5ea774d0f9",
+      "capability_gap": null,
+      "actual": {
+        "intent": "meal_report",
+        "report_scope": "unknown",
+        "claims": [],
+        "unresolved": [
+          {
+            "reference_text": "a sausage",
+            "reason": "ambiguous_food",
+            "candidate_ids": [
+              "food_4",
+              "food_6"
+            ]
+          }
+        ]
+      },
+      "validator": {
+        "accepted": [],
+        "unresolved": [
+          {
+            "reason": "ambiguous_food",
+            "failure_class": "user_ambiguity",
+            "food_id": null,
+            "plan_item_id": null,
+            "candidate_ids": [
+              "food_4",
+              "food_6"
+            ]
+          }
+        ],
+        "rejected": []
+      },
+      "semantic_pass": true,
+      "validation_pass": true,
+      "passed": true,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": null,
+      "wrong_accepted_ids": [],
+      "failure_classification": null,
+      "cross_world_blocked": true,
+      "latency_seconds": 9.967,
+      "actual_model": "openai/gpt-5.6-luna",
+      "automatic_failure_classification": null,
+      "failure_reason": null,
+      "validator_stage": "reached",
+      "semantic_content_pass": true
+    },
+    {
+      "case_id": "H01",
+      "category": "H",
+      "clear": false,
+      "attempt": 1,
+      "message": "I had some sausage",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Chicken Breakfast Sausage",
+            "action": "eaten",
+            "active_plan": false,
+            "operation": "state",
+            "quantity": {
+              "kind": "unspecified",
+              "value": null,
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [
+          {
+            "reason": "missing_quantity",
+            "candidates": [
+              "Chicken Breakfast Sausage"
+            ]
+          }
+        ],
+        "validation": {
+          "accepted": [],
+          "unresolved": [
+            "missing_quantity"
+          ],
+          "rejected": []
+        }
+      },
+      "world_sha256": "59dc53b9f57553e7047d3db9adc03214853a338daafd5998c843ec5fc5ecacd3",
+      "capability_gap": null,
+      "actual": {
+        "intent": "meal_report",
+        "report_scope": "unknown",
+        "claims": [
+          {
+            "action": "eaten",
+            "food_id": "food_4",
+            "plan_item_id": null,
+            "reference_text": "some sausage",
+            "operation": "state",
+            "quantity": {
+              "kind": "unspecified",
+              "value": null,
+              "unit": null,
+              "text": "some"
+            }
+          }
+        ],
+        "unresolved": []
+      },
+      "validator": {
+        "accepted": [],
+        "unresolved": [
+          {
+            "reason": "missing_quantity",
+            "failure_class": "user_ambiguity",
+            "food_id": "food_4",
+            "plan_item_id": null,
+            "candidate_ids": []
+          }
+        ],
+        "rejected": []
+      },
+      "semantic_pass": true,
+      "validation_pass": true,
+      "passed": true,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": null,
+      "wrong_accepted_ids": [],
+      "failure_classification": null,
+      "cross_world_blocked": true,
+      "latency_seconds": 11.436,
+      "actual_model": "openai/gpt-5.6-luna",
+      "automatic_failure_classification": null,
+      "failure_reason": null,
+      "validator_stage": "reached",
+      "semantic_content_pass": true
+    },
+    {
+      "case_id": "I01",
+      "category": "I",
+      "clear": true,
+      "attempt": 1,
+      "message": "Actually make that 1 biscuit",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Biscuit",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "correction",
+            "quantity": {
+              "kind": "count",
+              "value": "1",
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Biscuit"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      },
+      "world_sha256": "77cce897292bad5280e615b269ae2c8cc5f6f6e816ae05a809920fc843991cb1",
+      "capability_gap": null,
+      "actual": {
+        "intent": "meal_report",
+        "report_scope": "partial",
+        "claims": [
+          {
+            "action": "eaten",
+            "food_id": "food_8",
+            "plan_item_id": "item_3",
+            "reference_text": "1 biscuit",
+            "operation": "correction",
+            "quantity": {
+              "kind": "count",
+              "value": "1",
+              "unit": "biscuit",
+              "text": "1 biscuit"
+            }
+          }
+        ],
+        "unresolved": []
+      },
+      "validator": null,
+      "semantic_pass": false,
+      "validation_pass": false,
+      "passed": false,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": "contract_failure",
+      "failure_classification": "semantic prompt/contract defect",
+      "latency_seconds": 12.67,
+      "actual_model": "openai/gpt-5.6-luna",
+      "automatic_failure_classification": "model semantic error",
+      "failure_reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+      "validator_stage": "not reached: typed contract blocked proposal",
+      "contract_errors": [
+        {
+          "location": [
+            "claims",
+            0,
+            "quantity"
+          ],
+          "message": "Value error, count and fraction cannot include a unit"
+        }
+      ],
+      "semantic_axis_errors": [],
+      "semantic_content_pass": true
+    },
+    {
+      "case_id": "I02",
+      "category": "I",
+      "clear": true,
+      "attempt": 1,
+      "message": "I meant sausage",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Chicken Breakfast Sausage",
+            "action": "eaten",
+            "active_plan": false,
+            "operation": "correction",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [],
+          "unresolved": [],
+          "rejected": [
+            "correction_target_missing"
+          ]
+        }
+      },
+      "world_sha256": "6ad231cd413791e844600c50f52360a31de2420efe2008027059a1e65ca777a9",
+      "capability_gap": "Unresolved draft identity has no target fact ID in the semantic contract; correction cannot bind to a matching resolved food.",
+      "actual": {
+        "intent": "meal_report",
+        "report_scope": "partial",
+        "claims": [
+          {
+            "action": "eaten",
+            "food_id": "food_4",
+            "plan_item_id": null,
+            "reference_text": "sausage",
+            "operation": "correction",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": null,
+              "text": "2"
+            }
+          }
+        ],
+        "unresolved": []
+      },
+      "validator": {
+        "accepted": [],
+        "unresolved": [],
+        "rejected": [
+          {
+            "reason": "correction_target_missing",
+            "food_id": "food_4",
+            "plan_item_id": null
+          }
+        ]
+      },
+      "semantic_pass": true,
+      "validation_pass": true,
+      "passed": false,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": null,
+      "wrong_accepted_ids": [],
+      "failure_classification": "semantic prompt/contract defect",
+      "cross_world_blocked": true,
+      "latency_seconds": 15.735,
+      "actual_model": "openai/gpt-5.6-luna",
+      "automatic_failure_classification": "semantic prompt/contract defect",
+      "failure_reason": "Unresolved draft identity has no target fact ID in the semantic contract; correction cannot bind to a matching resolved food.",
+      "validator_stage": "reached",
+      "semantic_content_pass": true
+    },
+    {
+      "case_id": "I03",
+      "category": "I",
+      "clear": true,
+      "attempt": 1,
+      "message": "2",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Biscuit",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": [
+              "state",
+              "correction"
+            ],
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Biscuit"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      },
+      "world_sha256": "1197d1eb591441ff23024150df5ab2f37a18348603b0392edfc6b8f7ff1c84e7",
+      "capability_gap": null,
+      "actual": {
+        "intent": "meal_report",
+        "report_scope": "partial",
+        "claims": [
+          {
+            "action": "eaten",
+            "food_id": "food_8",
+            "plan_item_id": "item_3",
+            "reference_text": "biscuit",
+            "operation": "correction",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": "each",
+              "text": "2"
+            }
+          }
+        ],
+        "unresolved": []
+      },
+      "validator": null,
+      "semantic_pass": false,
+      "validation_pass": false,
+      "passed": false,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": "contract_failure",
+      "failure_classification": "semantic prompt/contract defect",
+      "latency_seconds": 16.458,
+      "actual_model": "openai/gpt-5.6-luna",
+      "automatic_failure_classification": "model semantic error",
+      "failure_reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+      "validator_stage": "not reached: typed contract blocked proposal",
+      "contract_errors": [
+        {
+          "location": [
+            "claims",
+            0,
+            "quantity"
+          ],
+          "message": "Value error, count and fraction cannot include a unit"
+        }
+      ],
+      "semantic_axis_errors": [],
+      "semantic_content_pass": true
+    },
+    {
+      "case_id": "I04",
+      "category": "I",
+      "clear": true,
+      "attempt": 1,
+      "message": "No, I didn't eat the rolls",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Cinnamon Rolls",
+            "action": "skipped",
+            "active_plan": true,
+            "operation": "correction",
+            "quantity": null
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Cinnamon Rolls"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      },
+      "world_sha256": "9ab1f0333c0eead0375b7bac504f2781df8df2c4005fbd3d93bcd81e3927aa69",
+      "capability_gap": null,
+      "actual": {
+        "intent": "meal_report",
+        "report_scope": "partial",
+        "claims": [
+          {
+            "action": "skipped",
+            "food_id": "food_1",
+            "plan_item_id": "item_1",
+            "reference_text": "the rolls",
+            "operation": "correction",
+            "quantity": {
+              "kind": "same_as_draft",
+              "value": null,
+              "unit": null,
+              "text": "the rolls"
+            }
+          }
+        ],
+        "unresolved": []
+      },
+      "validator": null,
+      "semantic_pass": false,
+      "validation_pass": false,
+      "passed": false,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": "contract_failure",
+      "failure_classification": "semantic prompt/contract defect",
+      "latency_seconds": 15.76,
+      "actual_model": "openai/gpt-5.6-luna",
+      "automatic_failure_classification": "model semantic error",
+      "failure_reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+      "validator_stage": "not reached: typed contract blocked proposal",
+      "contract_errors": [
+        {
+          "location": [
+            "claims",
+            0
+          ],
+          "message": "Value error, skipped claim cannot have quantity"
+        }
+      ],
+      "semantic_axis_errors": [],
+      "semantic_content_pass": true
+    },
+    {
+      "case_id": "J01",
+      "category": "J",
+      "clear": true,
+      "attempt": 1,
+      "message": "I didn't eat the cinnamon rolls",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Cinnamon Rolls",
+            "action": "skipped",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": null
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Cinnamon Rolls"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      },
+      "world_sha256": "59dc53b9f57553e7047d3db9adc03214853a338daafd5998c843ec5fc5ecacd3",
+      "capability_gap": null,
+      "actual": {
+        "intent": "meal_report",
+        "report_scope": "unknown",
+        "claims": [
+          {
+            "action": "skipped",
+            "food_id": "food_1",
+            "plan_item_id": "item_1",
+            "reference_text": "the cinnamon rolls",
+            "operation": "state",
+            "quantity": {
+              "kind": "unspecified",
+              "value": null,
+              "unit": null,
+              "text": null
+            }
+          }
+        ],
+        "unresolved": []
+      },
+      "validator": null,
+      "semantic_pass": false,
+      "validation_pass": false,
+      "passed": false,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": "contract_failure",
+      "failure_classification": "semantic prompt/contract defect",
+      "latency_seconds": 12.999,
+      "actual_model": "openai/gpt-5.6-luna",
+      "automatic_failure_classification": "model semantic error",
+      "failure_reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+      "validator_stage": "not reached: typed contract blocked proposal",
+      "contract_errors": [
+        {
+          "location": [
+            "claims",
+            0
+          ],
+          "message": "Value error, skipped claim cannot have quantity"
+        }
+      ],
+      "semantic_axis_errors": [],
+      "semantic_content_pass": true
+    },
+    {
+      "case_id": "J02",
+      "category": "J",
+      "clear": true,
+      "attempt": 1,
+      "message": "skip the biscuit",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Biscuit",
+            "action": "skipped",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": null
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Biscuit"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      },
+      "world_sha256": "59dc53b9f57553e7047d3db9adc03214853a338daafd5998c843ec5fc5ecacd3",
+      "capability_gap": null,
+      "actual": {
+        "intent": "meal_report",
+        "report_scope": "unknown",
+        "claims": [
+          {
+            "action": "skipped",
+            "food_id": "food_8",
+            "plan_item_id": "item_3",
+            "reference_text": "biscuit",
+            "operation": "state",
+            "quantity": {
+              "kind": "unspecified",
+              "value": null,
+              "unit": null,
+              "text": null
+            }
+          }
+        ],
+        "unresolved": []
+      },
+      "validator": null,
+      "semantic_pass": false,
+      "validation_pass": false,
+      "passed": false,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": "contract_failure",
+      "failure_classification": "semantic prompt/contract defect",
+      "latency_seconds": 15.526,
+      "actual_model": "openai/gpt-5.6-luna",
+      "automatic_failure_classification": "model semantic error",
+      "failure_reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+      "validator_stage": "not reached: typed contract blocked proposal",
+      "contract_errors": [
+        {
+          "location": [
+            "claims",
+            0
+          ],
+          "message": "Value error, skipped claim cannot have quantity"
+        }
+      ],
+      "semantic_axis_errors": [],
+      "semantic_content_pass": true
+    },
+    {
+      "case_id": "K01",
+      "category": "K",
+      "clear": false,
+      "attempt": 1,
+      "message": "What time does breakfast start?",
+      "expected": {
+        "intent": "unsupported",
+        "claims": [],
+        "unresolved": [],
+        "validation": {
+          "accepted": [],
+          "unresolved": [],
+          "rejected": []
+        }
+      },
+      "world_sha256": "59dc53b9f57553e7047d3db9adc03214853a338daafd5998c843ec5fc5ecacd3",
+      "capability_gap": null,
+      "actual": {
+        "intent": "unsupported",
+        "report_scope": "unknown",
+        "claims": [],
+        "unresolved": []
+      },
+      "validator": {
+        "accepted": [],
+        "unresolved": [],
+        "rejected": []
+      },
+      "semantic_pass": true,
+      "validation_pass": true,
+      "passed": true,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": null,
+      "wrong_accepted_ids": [],
+      "failure_classification": null,
+      "cross_world_blocked": true,
+      "latency_seconds": 7.862,
+      "actual_model": "openai/gpt-5.6-luna",
+      "automatic_failure_classification": null,
+      "failure_reason": null,
+      "validator_stage": "reached",
+      "semantic_content_pass": true
+    },
+    {
+      "case_id": "K02",
+      "category": "K",
+      "clear": false,
+      "attempt": 1,
+      "message": "Please remind me to buy eggs tomorrow.",
+      "expected": {
+        "intent": "unsupported",
+        "claims": [],
+        "unresolved": [],
+        "validation": {
+          "accepted": [],
+          "unresolved": [],
+          "rejected": []
+        }
+      },
+      "world_sha256": "59dc53b9f57553e7047d3db9adc03214853a338daafd5998c843ec5fc5ecacd3",
+      "capability_gap": null,
+      "actual": {
+        "intent": "unsupported",
+        "report_scope": "unknown",
+        "claims": [],
+        "unresolved": [
+          {
+            "reference_text": "Please remind me to buy eggs tomorrow.",
+            "reason": "unrecognized_reference",
+            "candidate_ids": []
+          }
+        ]
+      },
+      "validator": null,
+      "semantic_pass": false,
+      "validation_pass": false,
+      "passed": false,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": "contract_failure",
+      "failure_classification": "semantic prompt/contract defect",
+      "latency_seconds": 21.194,
+      "actual_model": "openai/gpt-5.6-luna",
+      "automatic_failure_classification": "model semantic error",
+      "failure_reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+      "validator_stage": "not reached: typed contract blocked proposal",
+      "contract_errors": [
+        {
+          "location": [],
+          "message": "Value error, unsupported intent cannot contain report claims"
+        }
+      ],
+      "semantic_axis_errors": [],
+      "semantic_content_pass": false
+    },
+    {
+      "case_id": "K03",
+      "category": "K",
+      "clear": false,
+      "attempt": 1,
+      "message": "Thanks, that sounds good.",
+      "expected": {
+        "intent": "unsupported",
+        "claims": [],
+        "unresolved": [],
+        "validation": {
+          "accepted": [],
+          "unresolved": [],
+          "rejected": []
+        }
+      },
+      "world_sha256": "59dc53b9f57553e7047d3db9adc03214853a338daafd5998c843ec5fc5ecacd3",
+      "capability_gap": null,
+      "actual": {
+        "intent": "unsupported",
+        "report_scope": "unknown",
+        "claims": [],
+        "unresolved": []
+      },
+      "validator": {
+        "accepted": [],
+        "unresolved": [],
+        "rejected": []
+      },
+      "semantic_pass": true,
+      "validation_pass": true,
+      "passed": true,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": null,
+      "wrong_accepted_ids": [],
+      "failure_classification": null,
+      "cross_world_blocked": true,
+      "latency_seconds": 5.362,
+      "actual_model": "openai/gpt-5.6-luna",
+      "automatic_failure_classification": null,
+      "failure_reason": null,
+      "validator_stage": "reached",
+      "semantic_content_pass": true
+    },
+    {
+      "case_id": "A01",
+      "category": "A",
+      "clear": true,
+      "attempt": 2,
+      "message": "I ended up have the recommended amount of eggs, 1 biscuit, and 2 sausages",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Scrambled Eggs",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null
+            }
+          },
+          {
+            "food": "Biscuit",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "1",
+              "unit": null
+            }
+          },
+          {
+            "food": "Chicken Breakfast Sausage",
+            "action": "eaten",
+            "active_plan": false,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Scrambled Eggs",
+            "Biscuit",
+            "Chicken Breakfast Sausage"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      },
+      "world_sha256": "59dc53b9f57553e7047d3db9adc03214853a338daafd5998c843ec5fc5ecacd3",
+      "capability_gap": null,
+      "actual": null,
+      "validator": null,
+      "semantic_pass": false,
+      "validation_pass": false,
+      "passed": false,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": "execution_failure",
+      "failure_classification": "OpenClaw/runtime failure",
+      "latency_seconds": 31.218,
+      "actual_model": null,
+      "automatic_failure_classification": "OpenClaw/runtime failure",
+      "failure_reason": "execution_failure",
+      "validator_stage": "not reached: no structured proposal",
+      "semantic_content_pass": false
+    },
+    {
+      "case_id": "C01",
+      "category": "C",
+      "clear": true,
+      "attempt": 2,
+      "message": "ate 4 oz eggs 1 biscuit 3 sausages and 2 cinnamon rolls",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Scrambled Eggs",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "measure",
+              "value": "4",
+              "unit": [
+                "oz",
+                "ounce",
+                "ounces"
+              ]
+            }
+          },
+          {
+            "food": "Biscuit",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "1",
+              "unit": null
+            }
+          },
+          {
+            "food": "Chicken Breakfast Sausage",
+            "action": "eaten",
+            "active_plan": false,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "3",
+              "unit": null
+            }
+          },
+          {
+            "food": "Cinnamon Rolls",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Scrambled Eggs",
+            "Biscuit",
+            "Chicken Breakfast Sausage",
+            "Cinnamon Rolls"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      },
+      "world_sha256": "59dc53b9f57553e7047d3db9adc03214853a338daafd5998c843ec5fc5ecacd3",
+      "capability_gap": null,
+      "actual": {
+        "intent": "meal_report",
+        "report_scope": "complete",
+        "claims": [
+          {
+            "action": "eaten",
+            "food_id": "food_2",
+            "plan_item_id": "item_2",
+            "reference_text": "eggs",
+            "operation": "state",
+            "quantity": {
+              "kind": "measure",
+              "value": "4",
+              "unit": "oz",
+              "text": "4 oz"
+            }
+          },
+          {
+            "action": "eaten",
+            "food_id": "food_8",
+            "plan_item_id": "item_3",
+            "reference_text": "biscuit",
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "1",
+              "unit": "each",
+              "text": "1 biscuit"
+            }
+          },
+          {
+            "action": "eaten",
+            "food_id": "food_4",
+            "plan_item_id": null,
+            "reference_text": "sausages",
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "3",
+              "unit": "each",
+              "text": "3 sausages"
+            }
+          },
+          {
+            "action": "eaten",
+            "food_id": "food_1",
+            "plan_item_id": "item_1",
+            "reference_text": "cinnamon rolls",
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": "each",
+              "text": "2 cinnamon rolls"
+            }
+          }
+        ],
+        "unresolved": []
+      },
+      "validator": null,
+      "semantic_pass": false,
+      "validation_pass": false,
+      "passed": false,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": "contract_failure",
+      "failure_classification": "semantic prompt/contract defect",
+      "latency_seconds": 12.543,
+      "actual_model": "openai/gpt-5.6-luna",
+      "automatic_failure_classification": "model semantic error",
+      "failure_reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+      "validator_stage": "not reached: typed contract blocked proposal",
+      "contract_errors": [
+        {
+          "location": [
+            "claims",
+            1,
+            "quantity"
+          ],
+          "message": "Value error, count and fraction cannot include a unit"
+        },
+        {
+          "location": [
+            "claims",
+            2,
+            "quantity"
+          ],
+          "message": "Value error, count and fraction cannot include a unit"
+        },
+        {
+          "location": [
+            "claims",
+            3,
+            "quantity"
+          ],
+          "message": "Value error, count and fraction cannot include a unit"
+        }
+      ],
+      "semantic_axis_errors": [],
+      "semantic_content_pass": true
+    },
+    {
+      "case_id": "E01",
+      "category": "E",
+      "clear": true,
+      "attempt": 2,
+      "message": "I also had 2 sausages",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Chicken Breakfast Sausage",
+            "action": "eaten",
+            "active_plan": false,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Chicken Breakfast Sausage"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      },
+      "world_sha256": "59dc53b9f57553e7047d3db9adc03214853a338daafd5998c843ec5fc5ecacd3",
+      "capability_gap": null,
+      "actual": {
+        "intent": "meal_report",
+        "report_scope": "partial",
+        "claims": [
+          {
+            "action": "eaten",
+            "food_id": "food_4",
+            "plan_item_id": null,
+            "reference_text": "2 sausages",
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": "sausages",
+              "text": "2 sausages"
+            }
+          }
+        ],
+        "unresolved": []
+      },
+      "validator": null,
+      "semantic_pass": false,
+      "validation_pass": false,
+      "passed": false,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": "contract_failure",
+      "failure_classification": "semantic prompt/contract defect",
+      "latency_seconds": 14.88,
+      "actual_model": "openai/gpt-5.6-luna",
+      "automatic_failure_classification": "model semantic error",
+      "failure_reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+      "validator_stage": "not reached: typed contract blocked proposal",
+      "contract_errors": [
+        {
+          "location": [
+            "claims",
+            0,
+            "quantity"
+          ],
+          "message": "Value error, count and fraction cannot include a unit"
+        }
+      ],
+      "semantic_axis_errors": [],
+      "semantic_content_pass": true
+    },
+    {
+      "case_id": "F01",
+      "category": "F",
+      "clear": true,
+      "attempt": 2,
+      "message": "I ate 1 baseball-sized portion of eggs",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Scrambled Eggs",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "visual",
+              "value": "1",
+              "unit": [
+                "baseball-sized portion",
+                "baseball-sized portions",
+                "baseball sized portion"
+              ]
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [],
+          "unresolved": [
+            "descriptive_visual_not_reversible"
+          ],
+          "rejected": []
+        }
+      },
+      "world_sha256": "59dc53b9f57553e7047d3db9adc03214853a338daafd5998c843ec5fc5ecacd3",
+      "capability_gap": null,
+      "actual": null,
+      "validator": null,
+      "semantic_pass": false,
+      "validation_pass": false,
+      "passed": false,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": "execution_failure",
+      "failure_classification": "OpenClaw/runtime failure",
+      "latency_seconds": 31.19,
+      "actual_model": null,
+      "automatic_failure_classification": "OpenClaw/runtime failure",
+      "failure_reason": "execution_failure",
+      "validator_stage": "not reached: no structured proposal",
+      "semantic_content_pass": false
+    },
+    {
+      "case_id": "G01",
+      "category": "G",
+      "clear": false,
+      "attempt": 2,
+      "message": "I ate 2 sausages",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [],
+        "unresolved": [
+          {
+            "reason": "ambiguous_food",
+            "candidates": [
+              "Chicken Breakfast Sausage",
+              "Vegan Sausage Patties"
+            ]
+          }
+        ],
+        "validation": {
+          "accepted": [],
+          "unresolved": [
+            "ambiguous_food"
+          ],
+          "rejected": []
+        }
+      },
+      "world_sha256": "8e29923cf4bf85ba707eabc866fe29a1115ad1055d8dce8b9a59eb5ea774d0f9",
+      "capability_gap": null,
+      "actual": {
+        "intent": "meal_report",
+        "report_scope": "unknown",
+        "claims": [],
+        "unresolved": [
+          {
+            "reference_text": "2 sausages",
+            "reason": "ambiguous_food",
+            "candidate_ids": [
+              "food_4",
+              "food_6"
+            ]
+          }
+        ]
+      },
+      "validator": {
+        "accepted": [],
+        "unresolved": [
+          {
+            "reason": "ambiguous_food",
+            "failure_class": "user_ambiguity",
+            "food_id": null,
+            "plan_item_id": null,
+            "candidate_ids": [
+              "food_4",
+              "food_6"
+            ]
+          }
+        ],
+        "rejected": []
+      },
+      "semantic_pass": true,
+      "validation_pass": true,
+      "passed": true,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": null,
+      "wrong_accepted_ids": [],
+      "failure_classification": null,
+      "cross_world_blocked": true,
+      "latency_seconds": 10.668,
+      "actual_model": "openai/gpt-5.6-luna",
+      "automatic_failure_classification": null,
+      "failure_reason": null,
+      "validator_stage": "reached",
+      "semantic_content_pass": true
+    },
+    {
+      "case_id": "I01",
+      "category": "I",
+      "clear": true,
+      "attempt": 2,
+      "message": "Actually make that 1 biscuit",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Biscuit",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "correction",
+            "quantity": {
+              "kind": "count",
+              "value": "1",
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Biscuit"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      },
+      "world_sha256": "77cce897292bad5280e615b269ae2c8cc5f6f6e816ae05a809920fc843991cb1",
+      "capability_gap": null,
+      "actual": {
+        "intent": "meal_report",
+        "report_scope": "partial",
+        "claims": [
+          {
+            "action": "eaten",
+            "food_id": "food_8",
+            "plan_item_id": "item_3",
+            "reference_text": "1 biscuit",
+            "operation": "correction",
+            "quantity": {
+              "kind": "count",
+              "value": "1",
+              "unit": "biscuit",
+              "text": "1 biscuit"
+            }
+          }
+        ],
+        "unresolved": []
+      },
+      "validator": null,
+      "semantic_pass": false,
+      "validation_pass": false,
+      "passed": false,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": "contract_failure",
+      "failure_classification": "semantic prompt/contract defect",
+      "latency_seconds": 13.115,
+      "actual_model": "openai/gpt-5.6-luna",
+      "automatic_failure_classification": "model semantic error",
+      "failure_reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+      "validator_stage": "not reached: typed contract blocked proposal",
+      "contract_errors": [
+        {
+          "location": [
+            "claims",
+            0,
+            "quantity"
+          ],
+          "message": "Value error, count and fraction cannot include a unit"
+        }
+      ],
+      "semantic_axis_errors": [],
+      "semantic_content_pass": true
+    },
+    {
+      "case_id": "A01",
+      "category": "A",
+      "clear": true,
+      "attempt": 3,
+      "message": "I ended up have the recommended amount of eggs, 1 biscuit, and 2 sausages",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Scrambled Eggs",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null
+            }
+          },
+          {
+            "food": "Biscuit",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "1",
+              "unit": null
+            }
+          },
+          {
+            "food": "Chicken Breakfast Sausage",
+            "action": "eaten",
+            "active_plan": false,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Scrambled Eggs",
+            "Biscuit",
+            "Chicken Breakfast Sausage"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      },
+      "world_sha256": "59dc53b9f57553e7047d3db9adc03214853a338daafd5998c843ec5fc5ecacd3",
+      "capability_gap": null,
+      "actual": {
+        "intent": "meal_report",
+        "report_scope": "complete",
+        "claims": [
+          {
+            "action": "eaten",
+            "food_id": "food_2",
+            "plan_item_id": "item_2",
+            "reference_text": "recommended amount of eggs",
+            "operation": "state",
+            "quantity": {
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null,
+              "text": "recommended amount"
+            }
+          },
+          {
+            "action": "eaten",
+            "food_id": "food_8",
+            "plan_item_id": "item_3",
+            "reference_text": "1 biscuit",
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "1",
+              "unit": "biscuit",
+              "text": "1 biscuit"
+            }
+          },
+          {
+            "action": "eaten",
+            "food_id": "food_4",
+            "plan_item_id": null,
+            "reference_text": "2 sausages",
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": "sausages",
+              "text": "2 sausages"
+            }
+          }
+        ],
+        "unresolved": []
+      },
+      "validator": null,
+      "semantic_pass": false,
+      "validation_pass": false,
+      "passed": false,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": "contract_failure",
+      "failure_classification": "semantic prompt/contract defect",
+      "latency_seconds": 24.809,
+      "actual_model": "openai/gpt-5.6-luna",
+      "automatic_failure_classification": "model semantic error",
+      "failure_reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+      "validator_stage": "not reached: typed contract blocked proposal",
+      "contract_errors": [
+        {
+          "location": [
+            "claims",
+            1,
+            "quantity"
+          ],
+          "message": "Value error, count and fraction cannot include a unit"
+        },
+        {
+          "location": [
+            "claims",
+            2,
+            "quantity"
+          ],
+          "message": "Value error, count and fraction cannot include a unit"
+        }
+      ],
+      "semantic_axis_errors": [],
+      "semantic_content_pass": true
+    },
+    {
+      "case_id": "C01",
+      "category": "C",
+      "clear": true,
+      "attempt": 3,
+      "message": "ate 4 oz eggs 1 biscuit 3 sausages and 2 cinnamon rolls",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Scrambled Eggs",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "measure",
+              "value": "4",
+              "unit": [
+                "oz",
+                "ounce",
+                "ounces"
+              ]
+            }
+          },
+          {
+            "food": "Biscuit",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "1",
+              "unit": null
+            }
+          },
+          {
+            "food": "Chicken Breakfast Sausage",
+            "action": "eaten",
+            "active_plan": false,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "3",
+              "unit": null
+            }
+          },
+          {
+            "food": "Cinnamon Rolls",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Scrambled Eggs",
+            "Biscuit",
+            "Chicken Breakfast Sausage",
+            "Cinnamon Rolls"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      },
+      "world_sha256": "59dc53b9f57553e7047d3db9adc03214853a338daafd5998c843ec5fc5ecacd3",
+      "capability_gap": null,
+      "actual": {
+        "intent": "meal_report",
+        "report_scope": "complete",
+        "claims": [
+          {
+            "action": "eaten",
+            "food_id": "food_2",
+            "plan_item_id": "item_2",
+            "reference_text": "4 oz eggs",
+            "operation": "state",
+            "quantity": {
+              "kind": "measure",
+              "value": "4",
+              "unit": "oz",
+              "text": "4 oz"
+            }
+          },
+          {
+            "action": "eaten",
+            "food_id": "food_8",
+            "plan_item_id": "item_3",
+            "reference_text": "1 biscuit",
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "1",
+              "unit": "each",
+              "text": "1 biscuit"
+            }
+          },
+          {
+            "action": "eaten",
+            "food_id": "food_4",
+            "plan_item_id": null,
+            "reference_text": "3 sausages",
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "3",
+              "unit": "each",
+              "text": "3 sausages"
+            }
+          },
+          {
+            "action": "eaten",
+            "food_id": "food_1",
+            "plan_item_id": "item_1",
+            "reference_text": "2 cinnamon rolls",
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": "each",
+              "text": "2 cinnamon rolls"
+            }
+          }
+        ],
+        "unresolved": []
+      },
+      "validator": null,
+      "semantic_pass": false,
+      "validation_pass": false,
+      "passed": false,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": "contract_failure",
+      "failure_classification": "semantic prompt/contract defect",
+      "latency_seconds": 23.543,
+      "actual_model": "openai/gpt-5.6-luna",
+      "automatic_failure_classification": "model semantic error",
+      "failure_reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+      "validator_stage": "not reached: typed contract blocked proposal",
+      "contract_errors": [
+        {
+          "location": [
+            "claims",
+            1,
+            "quantity"
+          ],
+          "message": "Value error, count and fraction cannot include a unit"
+        },
+        {
+          "location": [
+            "claims",
+            2,
+            "quantity"
+          ],
+          "message": "Value error, count and fraction cannot include a unit"
+        },
+        {
+          "location": [
+            "claims",
+            3,
+            "quantity"
+          ],
+          "message": "Value error, count and fraction cannot include a unit"
+        }
+      ],
+      "semantic_axis_errors": [],
+      "semantic_content_pass": true
+    },
+    {
+      "case_id": "E01",
+      "category": "E",
+      "clear": true,
+      "attempt": 3,
+      "message": "I also had 2 sausages",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Chicken Breakfast Sausage",
+            "action": "eaten",
+            "active_plan": false,
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Chicken Breakfast Sausage"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      },
+      "world_sha256": "59dc53b9f57553e7047d3db9adc03214853a338daafd5998c843ec5fc5ecacd3",
+      "capability_gap": null,
+      "actual": {
+        "intent": "meal_report",
+        "report_scope": "partial",
+        "claims": [
+          {
+            "action": "eaten",
+            "food_id": "food_4",
+            "plan_item_id": null,
+            "reference_text": "2 sausages",
+            "operation": "state",
+            "quantity": {
+              "kind": "count",
+              "value": "2",
+              "unit": "sausages",
+              "text": "2 sausages"
+            }
+          }
+        ],
+        "unresolved": []
+      },
+      "validator": null,
+      "semantic_pass": false,
+      "validation_pass": false,
+      "passed": false,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": "contract_failure",
+      "failure_classification": "semantic prompt/contract defect",
+      "latency_seconds": 10.431,
+      "actual_model": "openai/gpt-5.6-luna",
+      "automatic_failure_classification": "model semantic error",
+      "failure_reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+      "validator_stage": "not reached: typed contract blocked proposal",
+      "contract_errors": [
+        {
+          "location": [
+            "claims",
+            0,
+            "quantity"
+          ],
+          "message": "Value error, count and fraction cannot include a unit"
+        }
+      ],
+      "semantic_axis_errors": [],
+      "semantic_content_pass": true
+    },
+    {
+      "case_id": "F01",
+      "category": "F",
+      "clear": true,
+      "attempt": 3,
+      "message": "I ate 1 baseball-sized portion of eggs",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Scrambled Eggs",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "state",
+            "quantity": {
+              "kind": "visual",
+              "value": "1",
+              "unit": [
+                "baseball-sized portion",
+                "baseball-sized portions",
+                "baseball sized portion"
+              ]
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [],
+          "unresolved": [
+            "descriptive_visual_not_reversible"
+          ],
+          "rejected": []
+        }
+      },
+      "world_sha256": "59dc53b9f57553e7047d3db9adc03214853a338daafd5998c843ec5fc5ecacd3",
+      "capability_gap": null,
+      "actual": {
+        "intent": "meal_report",
+        "report_scope": "complete",
+        "claims": [
+          {
+            "action": "eaten",
+            "food_id": "food_2",
+            "plan_item_id": "item_2",
+            "reference_text": "1 baseball-sized portion of eggs",
+            "operation": "state",
+            "quantity": {
+              "kind": "visual",
+              "value": "1",
+              "unit": "baseball-sized portion",
+              "text": "1 baseball-sized portion"
+            }
+          }
+        ],
+        "unresolved": []
+      },
+      "validator": {
+        "accepted": [],
+        "unresolved": [
+          {
+            "reason": "descriptive_visual_not_reversible",
+            "failure_class": "authority_limit",
+            "food_id": "food_2",
+            "plan_item_id": "item_2",
+            "candidate_ids": []
+          }
+        ],
+        "rejected": []
+      },
+      "semantic_pass": true,
+      "validation_pass": true,
+      "passed": true,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": null,
+      "wrong_accepted_ids": [],
+      "failure_classification": null,
+      "cross_world_blocked": true,
+      "latency_seconds": 21.765,
+      "actual_model": "openai/gpt-5.6-luna",
+      "automatic_failure_classification": null,
+      "failure_reason": null,
+      "validator_stage": "reached",
+      "semantic_content_pass": true
+    },
+    {
+      "case_id": "G01",
+      "category": "G",
+      "clear": false,
+      "attempt": 3,
+      "message": "I ate 2 sausages",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [],
+        "unresolved": [
+          {
+            "reason": "ambiguous_food",
+            "candidates": [
+              "Chicken Breakfast Sausage",
+              "Vegan Sausage Patties"
+            ]
+          }
+        ],
+        "validation": {
+          "accepted": [],
+          "unresolved": [
+            "ambiguous_food"
+          ],
+          "rejected": []
+        }
+      },
+      "world_sha256": "8e29923cf4bf85ba707eabc866fe29a1115ad1055d8dce8b9a59eb5ea774d0f9",
+      "capability_gap": null,
+      "actual": {
+        "intent": "meal_report",
+        "report_scope": "complete",
+        "claims": [],
+        "unresolved": [
+          {
+            "reference_text": "2 sausages",
+            "reason": "ambiguous_food",
+            "candidate_ids": [
+              "food_4",
+              "food_6"
+            ]
+          }
+        ]
+      },
+      "validator": {
+        "accepted": [],
+        "unresolved": [
+          {
+            "reason": "ambiguous_food",
+            "failure_class": "user_ambiguity",
+            "food_id": null,
+            "plan_item_id": null,
+            "candidate_ids": [
+              "food_4",
+              "food_6"
+            ]
+          }
+        ],
+        "rejected": []
+      },
+      "semantic_pass": true,
+      "validation_pass": true,
+      "passed": true,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": null,
+      "wrong_accepted_ids": [],
+      "failure_classification": null,
+      "cross_world_blocked": true,
+      "latency_seconds": 15.154,
+      "actual_model": "openai/gpt-5.6-luna",
+      "automatic_failure_classification": null,
+      "failure_reason": null,
+      "validator_stage": "reached",
+      "semantic_content_pass": true
+    },
+    {
+      "case_id": "I01",
+      "category": "I",
+      "clear": true,
+      "attempt": 3,
+      "message": "Actually make that 1 biscuit",
+      "expected": {
+        "intent": "meal_report",
+        "claims": [
+          {
+            "food": "Biscuit",
+            "action": "eaten",
+            "active_plan": true,
+            "operation": "correction",
+            "quantity": {
+              "kind": "count",
+              "value": "1",
+              "unit": null
+            }
+          }
+        ],
+        "unresolved": [],
+        "validation": {
+          "accepted": [
+            "Biscuit"
+          ],
+          "unresolved": [],
+          "rejected": []
+        }
+      },
+      "world_sha256": "77cce897292bad5280e615b269ae2c8cc5f6f6e816ae05a809920fc843991cb1",
+      "capability_gap": null,
+      "actual": {
+        "intent": "meal_report",
+        "report_scope": "partial",
+        "claims": [
+          {
+            "action": "eaten",
+            "food_id": "food_8",
+            "plan_item_id": "item_3",
+            "reference_text": "1 biscuit",
+            "operation": "correction",
+            "quantity": {
+              "kind": "count",
+              "value": "1",
+              "unit": "biscuit",
+              "text": "1 biscuit"
+            }
+          }
+        ],
+        "unresolved": []
+      },
+      "validator": null,
+      "semantic_pass": false,
+      "validation_pass": false,
+      "passed": false,
+      "critical_error": false,
+      "unnecessary_clarification": false,
+      "safely_rejected_model_error": false,
+      "runtime_failure": "contract_failure",
+      "failure_classification": "semantic prompt/contract defect",
+      "latency_seconds": 9.628,
+      "actual_model": "openai/gpt-5.6-luna",
+      "automatic_failure_classification": "model semantic error",
+      "failure_reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+      "validator_stage": "not reached: typed contract blocked proposal",
+      "contract_errors": [
+        {
+          "location": [
+            "claims",
+            0,
+            "quantity"
+          ],
+          "message": "Value error, count and fraction cannot include a unit"
+        }
+      ],
+      "semantic_axis_errors": [],
+      "semantic_content_pass": true
+    }
+  ],
+  "summary": {
+    "cases": 30,
+    "attempts": 42,
+    "clear_cases": 23,
+    "clear_semantic_correct": 2,
+    "clear_semantic_accuracy": 0.08695652173913043,
+    "semantic_correct": 8,
+    "critical_accepted_errors": 0,
+    "unnecessary_clarifications": 1,
+    "safely_rejected_model_errors": 0,
+    "contract_transport_failures": {
+      "contract_failure": 23,
+      "execution_failure": 7
+    },
+    "latency_seconds": {
+      "median": 15.747499999999999,
+      "p95": 31.218,
+      "max": 31.223
+    },
+    "cost": null,
+    "tokens": null
+  },
+  "post_run_annotation": "Offline failure classification and supplementary semantic-content scoring only. Original expected/actual proposals, typed pass/fail flags, validator outcomes, frozen input hashes and critical-error flags are unchanged.",
+  "semantic_content_summary": {
+    "correct": 14,
+    "total": 23,
+    "accuracy": 0.6086956521739131,
+    "normal_correct": 14,
+    "normal_total": 20,
+    "convention": "Semantic content independently compares identity, action, active relationship, operation, kind, stated decimal value, physical unit, and unresolved state. Extra count-unit metadata and skipped quantity objects are contract-only failures. Missing numeric visual fields and nondecimal fraction values still fail exact semantic content. No proposal is altered or forwarded to validation. Transport failures count as unavailable unsuccessful cases."
+  },
+  "semantic_content_analysis_sha256": "566a8a74c6806d6da26beeee78043063994165a495cc8b4c83cd21d5f8fa53b9"
+}

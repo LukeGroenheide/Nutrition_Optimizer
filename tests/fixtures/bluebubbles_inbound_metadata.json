@@ -1,0 +1,56 @@
+{
+  "provenance": "Projected from read-only BlueBubbles production query, 2026-10-17; text, identities and chat/handle details replaced. Source time, ROWID, metadata keys/nullability and chat container shape retained. No raw conversation retained.",
+  "data": [
+    {
+      "guid": "00000000-0000-4000-8000-000000000001",
+      "text": "yes",
+      "isFromMe": false,
+      "dateCreated": 1792247470615,
+      "originalROWID": 334,
+      "replyToGuid": "10000000-0000-4000-8000-000000000001",
+      "threadOriginatorGuid": null,
+      "handle": {
+        "address": "synthetic@example.test"
+      },
+      "chats": [
+        {
+          "guid": "synthetic-chat"
+        }
+      ]
+    },
+    {
+      "guid": "00000000-0000-4000-8000-000000000002",
+      "text": "yes",
+      "isFromMe": false,
+      "dateCreated": 1792161012068,
+      "originalROWID": 328,
+      "replyToGuid": "10000000-0000-4000-8000-000000000002",
+      "threadOriginatorGuid": null,
+      "handle": {
+        "address": "synthetic@example.test"
+      },
+      "chats": [
+        {
+          "guid": "synthetic-chat"
+        }
+      ]
+    },
+    {
+      "guid": "00000000-0000-4000-8000-000000000003",
+      "text": "yes",
+      "isFromMe": false,
+      "dateCreated": 1792160995877,
+      "originalROWID": 326,
+      "replyToGuid": "10000000-0000-4000-8000-000000000003",
+      "threadOriginatorGuid": null,
+      "handle": {
+        "address": "synthetic@example.test"
+      },
+      "chats": [
+        {
+          "guid": "synthetic-chat"
+        }
+      ]
+    }
+  ]
+}

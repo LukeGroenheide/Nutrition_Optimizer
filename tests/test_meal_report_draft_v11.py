@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tests.catalog_plan_fixture import pin_fixture_plan
+
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -71,7 +73,7 @@ class MealReportDraftV11MigrationTests(unittest.TestCase):
 
     def _seed_v11_and_downgrade_to_v10(self) -> dict[str, str]:
         breakfast = self.state.save_meal_plan(
-            self._plan(1, "Eggs"), meal_slot="breakfast", plan_id="migration-breakfast"
+            pin_fixture_plan(self.state, self._plan(1, "Eggs")), meal_slot="breakfast", plan_id="migration-breakfast"
         )
         open_draft, _ = self.state.save_meal_report_draft(
             chat_guid="migration-chat",
@@ -96,7 +98,7 @@ class MealReportDraftV11MigrationTests(unittest.TestCase):
         )
         lunch_plan = self._plan(2, "Chicken")
         lunch = self.state.save_meal_plan(
-            lunch_plan, meal_slot="lunch", plan_id="migration-lunch"
+            pin_fixture_plan(self.state, lunch_plan), meal_slot="lunch", plan_id="migration-lunch"
         )
         completed_draft, _ = self.state.save_meal_report_draft(
             chat_guid="completed-chat",
@@ -230,7 +232,7 @@ class MealReportDraftV11MigrationTests(unittest.TestCase):
             connection.close()
 
     def test_fresh_schema_includes_v11_facts_and_reopens(self) -> None:
-        self.assertEqual(CATALOG_SCHEMA_VERSION, 14)
+        self.assertEqual(CATALOG_SCHEMA_VERSION, 24)
         self.assertEqual(
             self.catalog._connection.execute("PRAGMA user_version").fetchone()[0],
             CATALOG_SCHEMA_VERSION,
@@ -278,10 +280,10 @@ class MealReportDraftV11MigrationTests(unittest.TestCase):
 
     def test_v11_constraint_allows_distinct_plan_drafts_and_rejects_duplicate_context(self) -> None:
         breakfast = self.state.save_meal_plan(
-            self._plan(1, "Eggs"), meal_slot="breakfast", plan_id="constraint-breakfast"
+            pin_fixture_plan(self.state, self._plan(1, "Eggs")), meal_slot="breakfast", plan_id="constraint-breakfast"
         )
         lunch = self.state.save_meal_plan(
-            self._plan(2, "Chicken"), meal_slot="lunch", plan_id="constraint-lunch"
+            pin_fixture_plan(self.state, self._plan(2, "Chicken")), meal_slot="lunch", plan_id="constraint-lunch"
         )
         for plan, event in ((breakfast, "breakfast-event"), (lunch, "lunch-event")):
             self.state.save_meal_report_draft(

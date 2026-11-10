@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tests.catalog_plan_fixture import pin_fixture_plan
+
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -88,7 +90,7 @@ class MealReportOutcomeV12MigrationTests(unittest.TestCase):
 
     def _seed_routed_v12_history(self) -> dict[str, str]:
         breakfast = self.state.save_meal_plan(
-            self._plan(1, "Eggs"), meal_slot="breakfast", plan_id="v12-breakfast"
+            pin_fixture_plan(self.state, self._plan(1, "Eggs")), meal_slot="breakfast", plan_id="v12-breakfast"
         )
         draft, _ = self.state.save_meal_report_draft(
             chat_guid="v12-chat",
@@ -136,7 +138,7 @@ class MealReportOutcomeV12MigrationTests(unittest.TestCase):
         )
         lunch_plan = self._plan(2, "Chicken")
         lunch = self.state.save_meal_plan(
-            lunch_plan, meal_slot="lunch", plan_id="v12-lunch"
+            pin_fixture_plan(self.state, lunch_plan), meal_slot="lunch", plan_id="v12-lunch"
         )
         self.state.apply_reconciled_meal_report(
             lunch,
@@ -200,7 +202,7 @@ class MealReportOutcomeV12MigrationTests(unittest.TestCase):
             connection.close()
 
     def test_fresh_v12_supports_routed_and_plan_free_outcomes_and_reopens(self) -> None:
-        self.assertEqual(CATALOG_SCHEMA_VERSION, 14)
+        self.assertEqual(CATALOG_SCHEMA_VERSION, 24)
         event = self.state.record_pre_route_meal_report_outcome(
             source_event_id="pre-route-guid",
             chat_guid="v12-chat",
@@ -212,7 +214,7 @@ class MealReportOutcomeV12MigrationTests(unittest.TestCase):
         self.assertIsNone(event.draft_id)
         self.assertIsNone(event.application_source_event_id)
         plan = self.state.save_meal_plan(
-            self._plan(1, "Eggs"), meal_slot="breakfast", plan_id="routed-plan"
+            pin_fixture_plan(self.state, self._plan(1, "Eggs")), meal_slot="breakfast", plan_id="routed-plan"
         )
         routed = self.state.record_meal_report_message_event(
             source_event_id="routed-guid",

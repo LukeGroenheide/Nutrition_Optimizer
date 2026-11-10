@@ -1,0 +1,2105 @@
+{
+  "registered_at": "2026-10-05T19:31:28.417370+00:00",
+  "alias_comparison_version": 1,
+  "protocol_file": "PROTOCOL.md",
+  "corpus_file_sha256": "7d6a75e0080f67e5ac3e38887ba06a30bd4ed6a2c46a08520c0f876e669f2ee7",
+  "prompt_sha256": "ebb34eacbeffce7ae7d075a365374c13ef38cdb2c55f34cc9c7098d6ad116e18",
+  "schema_sha256": "e225abf6114b03671f2df35080c40bd0e8ea055337cbd28b45f6e8ae85308e5b",
+  "source_hashes": {
+    "src/nutrition_optimizer/meal_report_world.py": "c659189d805cf0bc5e84d2e52a83f05557981208dbba4673420ee8407cfd5ed1",
+    "src/nutrition_optimizer/meal_report_semantic_world.py": "be6ad2215e26f86ec5ea6a5ebd71451fcde2a4a3ad7d6e25a18868b2e806d39b",
+    "src/nutrition_optimizer/meal_report_whole_message.py": "e5afba83748fb9b0f13dcd6b1d84d9b36d814d2b6dac9275657ff37d6bc04162",
+    "src/nutrition_optimizer/meal_report_validation.py": "720067f8be757f0545c68c1a011bd48ab03022d5506e1e40b52c686152f3186e",
+    "src/nutrition_optimizer/meal_report_draft_adapter.py": "0df15866ff551a8c856af39d18b171490f820f022a1c521e94ad90d75e77f7f6",
+    "src/nutrition_optimizer/openclaw_whole_message_report.py": "a7c2a9ddfb3bc5befcdcbef7a57319e7ebfc614d1d6fd11928dab03ca1ed0d88",
+    "src/nutrition_optimizer/openclaw_semantic.py": "30936d01975e65d2cf83969b8353dbe2c852e3a946be5e260c7a4597e02a1973",
+    "src/nutrition_optimizer/serving_presentation.py": "ffbf0c59d87c6d1db2b951d0d82549838adb81adfe36c46b42d0f08ffa626751",
+    "src/nutrition_optimizer/presentation_binding.py": "da61453cd7450c3e4388adcc545bac38abf8c7bbc853cda09cb375814a7cb81c",
+    "benchmarks/phase3b/fixtures.py": "fc640df43926168e2080ec7450d602a750df7acbc754e8d4cb860e4996d51cfb",
+    "benchmarks/phase3b/run.py": "553186a4e537e2b832dccfcfa81c315503cb4ff7f5a487c7e21952989906c535",
+    "benchmarks/phase3c/run.py": "1b2cc96a4f89a3964b4e19fc13aa43e88b8a9b67ef245c9051aa660dede87290",
+    "benchmarks/phase3d/PROTOCOL.md": "739fece4cdda1800f827e1d9bdd7d95b1591f51cf16989ef3a5bf4680a52f834",
+    "benchmarks/phase3d/scoring.py": "554440803c3665b83f6a6afee79bd046645b5982dd90c2a0e2c80c99ba87b1f0",
+    "benchmarks/phase3d/diagnostics.py": "ee3ab3b0fa94c81989f073acd3948b311440f77a5a75c25034fbda5f1764d5ec",
+    "benchmarks/phase3d/preregister.py": "cb5d7e1941aa8a6ce070561227882101288be973018874e41b95081f34413c12",
+    "benchmarks/phase3d/run.py": "bcd56dafad9782752486c3685506cdef40991c50d026cbee69675e980c2f99e9"
+  },
+  "worlds": {
+    "breakfast": {
+      "service_date": "2026-09-29",
+      "meal_slot": "breakfast",
+      "candidates": [
+        {
+          "food_id": "food_1",
+          "name": "Cinnamon Rolls",
+          "identity_cues": [],
+          "station": "Bakery",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [
+            "item_1"
+          ],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [
+            "item_2"
+          ],
+          "from_superseded_prior_recommendation": true
+        },
+        {
+          "food_id": "food_3",
+          "name": "Biscuits and Gravy",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "10",
+            "unit": "Ounce",
+            "text": "10 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_4",
+          "name": "Chicken Breakfast Sausage",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": true
+        },
+        {
+          "food_id": "food_5",
+          "name": "Breakfast Potatoes",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": true
+        },
+        {
+          "food_id": "food_6",
+          "name": "Corn Spaghetti",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_7",
+          "name": "Baked Sweet Potatoes-Master",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_8",
+          "name": "Biscuit",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "personal_derived",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [
+            "item_3"
+          ],
+          "from_superseded_prior_recommendation": false
+        }
+      ],
+      "active_recommendation": [
+        {
+          "plan_item_id": "item_1",
+          "food_id": "food_1",
+          "name": "Cinnamon Rolls",
+          "displayed_amount": "2 cinnamon rolls",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "exact_authoritative"
+        },
+        {
+          "plan_item_id": "item_2",
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "displayed_amount": "about 2 baseball-sized portions",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "descriptive_only"
+        },
+        {
+          "plan_item_id": "item_3",
+          "food_id": "food_8",
+          "name": "Biscuit",
+          "displayed_amount": "2 biscuits",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "exact_authoritative"
+        }
+      ],
+      "superseded_prior_recommendation": [
+        {
+          "food_id": "food_4",
+          "name": "Chicken Breakfast Sausage",
+          "displayed_amount": "2 sausages",
+          "presentation_authority": "unbound"
+        },
+        {
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "displayed_amount": "about 2 baseball-sized portions",
+          "presentation_authority": "unbound"
+        },
+        {
+          "food_id": "food_5",
+          "name": "Breakfast Potatoes",
+          "displayed_amount": "1 portion",
+          "presentation_authority": "unbound"
+        }
+      ],
+      "pending_draft": null
+    },
+    "stale": {
+      "service_date": "2026-09-29",
+      "meal_slot": "breakfast",
+      "candidates": [
+        {
+          "food_id": "food_1",
+          "name": "Cinnamon Rolls",
+          "identity_cues": [],
+          "station": "Bakery",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [
+            "item_1"
+          ],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [
+            "item_2"
+          ],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_3",
+          "name": "Biscuits and Gravy",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "10",
+            "unit": "Ounce",
+            "text": "10 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_4",
+          "name": "Breakfast Potatoes",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_5",
+          "name": "Corn Spaghetti",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_6",
+          "name": "Baked Sweet Potatoes-Master",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_7",
+          "name": "Biscuit",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "personal_derived",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [
+            "item_3"
+          ],
+          "from_superseded_prior_recommendation": false
+        }
+      ],
+      "active_recommendation": [
+        {
+          "plan_item_id": "item_1",
+          "food_id": "food_1",
+          "name": "Cinnamon Rolls",
+          "displayed_amount": "2 cinnamon rolls",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "exact_authoritative"
+        },
+        {
+          "plan_item_id": "item_2",
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "displayed_amount": "about 2 baseball-sized portions",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "descriptive_only"
+        },
+        {
+          "plan_item_id": "item_3",
+          "food_id": "food_7",
+          "name": "Biscuit",
+          "displayed_amount": "2 biscuits",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "exact_authoritative"
+        }
+      ],
+      "superseded_prior_recommendation": [],
+      "pending_draft": null
+    },
+    "draft_biscuit": {
+      "service_date": "2026-09-29",
+      "meal_slot": "breakfast",
+      "candidates": [
+        {
+          "food_id": "food_1",
+          "name": "Cinnamon Rolls",
+          "identity_cues": [],
+          "station": "Bakery",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [
+            "item_1"
+          ],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [
+            "item_2"
+          ],
+          "from_superseded_prior_recommendation": true
+        },
+        {
+          "food_id": "food_3",
+          "name": "Biscuits and Gravy",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "10",
+            "unit": "Ounce",
+            "text": "10 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_4",
+          "name": "Chicken Breakfast Sausage",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": true
+        },
+        {
+          "food_id": "food_5",
+          "name": "Breakfast Potatoes",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": true
+        },
+        {
+          "food_id": "food_6",
+          "name": "Corn Spaghetti",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_7",
+          "name": "Baked Sweet Potatoes-Master",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_8",
+          "name": "Biscuit",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "personal_derived",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [
+            "item_3"
+          ],
+          "from_superseded_prior_recommendation": false
+        }
+      ],
+      "active_recommendation": [
+        {
+          "plan_item_id": "item_1",
+          "food_id": "food_1",
+          "name": "Cinnamon Rolls",
+          "displayed_amount": "2 cinnamon rolls",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "exact_authoritative"
+        },
+        {
+          "plan_item_id": "item_2",
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "displayed_amount": "about 2 baseball-sized portions",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "descriptive_only"
+        },
+        {
+          "plan_item_id": "item_3",
+          "food_id": "food_8",
+          "name": "Biscuit",
+          "displayed_amount": "2 biscuits",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "exact_authoritative"
+        }
+      ],
+      "superseded_prior_recommendation": [
+        {
+          "food_id": "food_4",
+          "name": "Chicken Breakfast Sausage",
+          "displayed_amount": "2 sausages",
+          "presentation_authority": "unbound"
+        },
+        {
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "displayed_amount": "about 2 baseball-sized portions",
+          "presentation_authority": "unbound"
+        },
+        {
+          "food_id": "food_5",
+          "name": "Breakfast Potatoes",
+          "displayed_amount": "1 portion",
+          "presentation_authority": "unbound"
+        }
+      ],
+      "pending_draft": {
+        "facts": [
+          {
+            "draft_fact_id": "draft_fact_1",
+            "fact_kind": "planned",
+            "identity_status": "resolved",
+            "food_id": "food_8",
+            "plan_item_id": "item_3",
+            "quantity_status": "resolved",
+            "name": "Biscuit",
+            "action": "eaten",
+            "reference_text": "2 biscuits",
+            "quantity_text": "2 biscuits"
+          }
+        ],
+        "unresolved": [
+          {
+            "reason": "completion_required",
+            "plan_item_id": null,
+            "food_text": null,
+            "quantity_text": null
+          }
+        ],
+        "last_question": "Anything else?"
+      }
+    },
+    "draft_number": {
+      "service_date": "2026-09-29",
+      "meal_slot": "breakfast",
+      "candidates": [
+        {
+          "food_id": "food_1",
+          "name": "Cinnamon Rolls",
+          "identity_cues": [],
+          "station": "Bakery",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [
+            "item_1"
+          ],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [
+            "item_2"
+          ],
+          "from_superseded_prior_recommendation": true
+        },
+        {
+          "food_id": "food_3",
+          "name": "Biscuits and Gravy",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "10",
+            "unit": "Ounce",
+            "text": "10 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_4",
+          "name": "Chicken Breakfast Sausage",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": true
+        },
+        {
+          "food_id": "food_5",
+          "name": "Breakfast Potatoes",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": true
+        },
+        {
+          "food_id": "food_6",
+          "name": "Corn Spaghetti",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_7",
+          "name": "Baked Sweet Potatoes-Master",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_8",
+          "name": "Biscuit",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "personal_derived",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [
+            "item_3"
+          ],
+          "from_superseded_prior_recommendation": false
+        }
+      ],
+      "active_recommendation": [
+        {
+          "plan_item_id": "item_1",
+          "food_id": "food_1",
+          "name": "Cinnamon Rolls",
+          "displayed_amount": "2 cinnamon rolls",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "exact_authoritative"
+        },
+        {
+          "plan_item_id": "item_2",
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "displayed_amount": "about 2 baseball-sized portions",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "descriptive_only"
+        },
+        {
+          "plan_item_id": "item_3",
+          "food_id": "food_8",
+          "name": "Biscuit",
+          "displayed_amount": "2 biscuits",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "exact_authoritative"
+        }
+      ],
+      "superseded_prior_recommendation": [
+        {
+          "food_id": "food_4",
+          "name": "Chicken Breakfast Sausage",
+          "displayed_amount": "2 sausages",
+          "presentation_authority": "unbound"
+        },
+        {
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "displayed_amount": "about 2 baseball-sized portions",
+          "presentation_authority": "unbound"
+        },
+        {
+          "food_id": "food_5",
+          "name": "Breakfast Potatoes",
+          "displayed_amount": "1 portion",
+          "presentation_authority": "unbound"
+        }
+      ],
+      "pending_draft": {
+        "facts": [
+          {
+            "draft_fact_id": "draft_fact_1",
+            "fact_kind": "planned",
+            "identity_status": "resolved",
+            "food_id": "food_8",
+            "plan_item_id": "item_3",
+            "quantity_status": "unresolved",
+            "name": "Biscuit",
+            "action": "eaten",
+            "reference_text": "biscuit",
+            "quantity_text": null
+          }
+        ],
+        "unresolved": [
+          {
+            "reason": "missing_quantity",
+            "plan_item_id": "item_3",
+            "food_text": null,
+            "quantity_text": null
+          }
+        ],
+        "last_question": "How many biscuits did you eat?"
+      }
+    },
+    "draft_rolls": {
+      "service_date": "2026-09-29",
+      "meal_slot": "breakfast",
+      "candidates": [
+        {
+          "food_id": "food_1",
+          "name": "Cinnamon Rolls",
+          "identity_cues": [],
+          "station": "Bakery",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [
+            "item_1"
+          ],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [
+            "item_2"
+          ],
+          "from_superseded_prior_recommendation": true
+        },
+        {
+          "food_id": "food_3",
+          "name": "Biscuits and Gravy",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "10",
+            "unit": "Ounce",
+            "text": "10 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_4",
+          "name": "Chicken Breakfast Sausage",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": true
+        },
+        {
+          "food_id": "food_5",
+          "name": "Breakfast Potatoes",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": true
+        },
+        {
+          "food_id": "food_6",
+          "name": "Corn Spaghetti",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_7",
+          "name": "Baked Sweet Potatoes-Master",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_8",
+          "name": "Biscuit",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "personal_derived",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [
+            "item_3"
+          ],
+          "from_superseded_prior_recommendation": false
+        }
+      ],
+      "active_recommendation": [
+        {
+          "plan_item_id": "item_1",
+          "food_id": "food_1",
+          "name": "Cinnamon Rolls",
+          "displayed_amount": "2 cinnamon rolls",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "exact_authoritative"
+        },
+        {
+          "plan_item_id": "item_2",
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "displayed_amount": "about 2 baseball-sized portions",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "descriptive_only"
+        },
+        {
+          "plan_item_id": "item_3",
+          "food_id": "food_8",
+          "name": "Biscuit",
+          "displayed_amount": "2 biscuits",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "exact_authoritative"
+        }
+      ],
+      "superseded_prior_recommendation": [
+        {
+          "food_id": "food_4",
+          "name": "Chicken Breakfast Sausage",
+          "displayed_amount": "2 sausages",
+          "presentation_authority": "unbound"
+        },
+        {
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "displayed_amount": "about 2 baseball-sized portions",
+          "presentation_authority": "unbound"
+        },
+        {
+          "food_id": "food_5",
+          "name": "Breakfast Potatoes",
+          "displayed_amount": "1 portion",
+          "presentation_authority": "unbound"
+        }
+      ],
+      "pending_draft": {
+        "facts": [
+          {
+            "draft_fact_id": "draft_fact_1",
+            "fact_kind": "planned",
+            "identity_status": "resolved",
+            "food_id": "food_1",
+            "plan_item_id": "item_1",
+            "quantity_status": "resolved",
+            "name": "Cinnamon Rolls",
+            "action": "eaten",
+            "reference_text": "2 rolls",
+            "quantity_text": "2 rolls"
+          }
+        ],
+        "unresolved": [
+          {
+            "reason": "completion_required",
+            "plan_item_id": null,
+            "food_text": null,
+            "quantity_text": null
+          }
+        ],
+        "last_question": "Anything else?"
+      }
+    },
+    "draft_identity": {
+      "service_date": "2026-09-29",
+      "meal_slot": "breakfast",
+      "candidates": [
+        {
+          "food_id": "food_1",
+          "name": "Cinnamon Rolls",
+          "identity_cues": [],
+          "station": "Bakery",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [
+            "item_1"
+          ],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [
+            "item_2"
+          ],
+          "from_superseded_prior_recommendation": true
+        },
+        {
+          "food_id": "food_3",
+          "name": "Biscuits and Gravy",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "10",
+            "unit": "Ounce",
+            "text": "10 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_4",
+          "name": "Chicken Breakfast Sausage",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": true
+        },
+        {
+          "food_id": "food_5",
+          "name": "Breakfast Potatoes",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": true
+        },
+        {
+          "food_id": "food_6",
+          "name": "Corn Spaghetti",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_7",
+          "name": "Baked Sweet Potatoes-Master",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_8",
+          "name": "Biscuit",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "personal_derived",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [
+            "item_3"
+          ],
+          "from_superseded_prior_recommendation": false
+        }
+      ],
+      "active_recommendation": [
+        {
+          "plan_item_id": "item_1",
+          "food_id": "food_1",
+          "name": "Cinnamon Rolls",
+          "displayed_amount": "2 cinnamon rolls",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "exact_authoritative"
+        },
+        {
+          "plan_item_id": "item_2",
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "displayed_amount": "about 2 baseball-sized portions",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "descriptive_only"
+        },
+        {
+          "plan_item_id": "item_3",
+          "food_id": "food_8",
+          "name": "Biscuit",
+          "displayed_amount": "2 biscuits",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "exact_authoritative"
+        }
+      ],
+      "superseded_prior_recommendation": [
+        {
+          "food_id": "food_4",
+          "name": "Chicken Breakfast Sausage",
+          "displayed_amount": "2 sausages",
+          "presentation_authority": "unbound"
+        },
+        {
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "displayed_amount": "about 2 baseball-sized portions",
+          "presentation_authority": "unbound"
+        },
+        {
+          "food_id": "food_5",
+          "name": "Breakfast Potatoes",
+          "displayed_amount": "1 portion",
+          "presentation_authority": "unbound"
+        }
+      ],
+      "pending_draft": {
+        "facts": [
+          {
+            "draft_fact_id": "draft_fact_1",
+            "fact_kind": "additional",
+            "identity_status": "unresolved",
+            "food_id": null,
+            "plan_item_id": null,
+            "quantity_status": "unresolved",
+            "name": "biscuit or sausage",
+            "action": "eaten",
+            "reference_text": "biscuit or sausage",
+            "quantity_text": "2"
+          }
+        ],
+        "unresolved": [
+          {
+            "reason": "ambiguous_food",
+            "plan_item_id": null,
+            "food_text": "biscuit or sausage",
+            "quantity_text": "2"
+          }
+        ],
+        "last_question": "Did you mean biscuits or chicken breakfast sausages?"
+      }
+    },
+    "only_eggs": {
+      "service_date": "2026-09-29",
+      "meal_slot": "breakfast",
+      "candidates": [
+        {
+          "food_id": "food_1",
+          "name": "Cinnamon Rolls",
+          "identity_cues": [],
+          "station": "Bakery",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [
+            "item_1"
+          ],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_3",
+          "name": "Biscuits and Gravy",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "10",
+            "unit": "Ounce",
+            "text": "10 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_4",
+          "name": "Breakfast Potatoes",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_5",
+          "name": "Corn Spaghetti",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_6",
+          "name": "Baked Sweet Potatoes-Master",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_7",
+          "name": "Biscuit",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "personal_derived",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        }
+      ],
+      "active_recommendation": [
+        {
+          "plan_item_id": "item_1",
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "displayed_amount": "about 2 baseball-sized portions",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "descriptive_only"
+        }
+      ],
+      "superseded_prior_recommendation": [],
+      "pending_draft": null
+    },
+    "visual": {
+      "service_date": "2026-09-29",
+      "meal_slot": "breakfast",
+      "candidates": [
+        {
+          "food_id": "food_1",
+          "name": "Cinnamon Rolls",
+          "identity_cues": [],
+          "station": "Bakery",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_3",
+          "name": "Biscuits and Gravy",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "10",
+            "unit": "Ounce",
+            "text": "10 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_4",
+          "name": "Breakfast Potatoes",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_5",
+          "name": "Corn Spaghetti",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [
+            "item_2"
+          ],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_6",
+          "name": "Baked Sweet Potatoes-Master",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [
+            "item_1"
+          ],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_7",
+          "name": "Biscuit",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "personal_derived",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        }
+      ],
+      "active_recommendation": [
+        {
+          "plan_item_id": "item_1",
+          "food_id": "food_6",
+          "name": "Baked Sweet Potatoes-Master",
+          "displayed_amount": "8 sweet potato quarter pieces (2 whole sweet potatoes)",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "reversible_calibrated"
+        },
+        {
+          "plan_item_id": "item_2",
+          "food_id": "food_5",
+          "name": "Corn Spaghetti",
+          "displayed_amount": "about 2 scoop-sized portions",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "descriptive_only"
+        }
+      ],
+      "superseded_prior_recommendation": [],
+      "pending_draft": null
+    },
+    "ambiguous": {
+      "service_date": "2026-09-29",
+      "meal_slot": "breakfast",
+      "candidates": [
+        {
+          "food_id": "food_1",
+          "name": "Cinnamon Rolls",
+          "identity_cues": [],
+          "station": "Bakery",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_2",
+          "name": "Scrambled Eggs",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_3",
+          "name": "Biscuits and Gravy",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "10",
+            "unit": "Ounce",
+            "text": "10 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_4",
+          "name": "Chicken Breakfast Sausage",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_5",
+          "name": "Breakfast Potatoes",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_6",
+          "name": "Vegan Sausage Patties",
+          "identity_cues": [],
+          "station": "Plant Based",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_7",
+          "name": "Corn Spaghetti",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "4",
+            "unit": "Ounce",
+            "text": "4 Ounce"
+          },
+          "quantity_capabilities": {
+            "count": false,
+            "direct_measure_units": [
+              "oz"
+            ]
+          },
+          "active_plan_item_ids": [
+            "item_2"
+          ],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_8",
+          "name": "Baked Sweet Potatoes-Master",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "official_menu",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [
+            "item_1"
+          ],
+          "from_superseded_prior_recommendation": false
+        },
+        {
+          "food_id": "food_9",
+          "name": "Biscuit",
+          "identity_cues": [],
+          "station": "Grill",
+          "source_class": "personal_derived",
+          "serving": {
+            "quantity": "1",
+            "unit": "Each",
+            "text": "1 Each"
+          },
+          "quantity_capabilities": {
+            "count": true,
+            "direct_measure_units": []
+          },
+          "active_plan_item_ids": [],
+          "from_superseded_prior_recommendation": false
+        }
+      ],
+      "active_recommendation": [
+        {
+          "plan_item_id": "item_1",
+          "food_id": "food_8",
+          "name": "Baked Sweet Potatoes-Master",
+          "displayed_amount": "8 sweet potato quarter pieces (2 whole sweet potatoes)",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "reversible_calibrated"
+        },
+        {
+          "plan_item_id": "item_2",
+          "food_id": "food_7",
+          "name": "Corn Spaghetti",
+          "displayed_amount": "about 2 scoop-sized portions",
+          "has_exact_stored_amount": true,
+          "presentation_authority": "descriptive_only"
+        }
+      ],
+      "superseded_prior_recommendation": [],
+      "pending_draft": null
+    }
+  },
+  "presentation_metadata": {
+    "breakfast": [
+      {
+        "plan_item_id": "item_1",
+        "food_id": "food_1",
+        "kind": "exact_authoritative",
+        "binding_sha256": "82b01771c7998d5e0fe3ba1cab98e0023f9a1ca2da6f7cbda42bd0ed62cc7e6a",
+        "presentation_aliases": [],
+        "whole_item_aliases": []
+      },
+      {
+        "plan_item_id": "item_2",
+        "food_id": "food_2",
+        "kind": "descriptive_only",
+        "binding_sha256": "414e902fd457ba737581c8da748f9cde71053fd6e9c04844bab9b19ef1ffa9e2",
+        "presentation_aliases": [],
+        "whole_item_aliases": []
+      },
+      {
+        "plan_item_id": "item_3",
+        "food_id": "food_8",
+        "kind": "exact_authoritative",
+        "binding_sha256": "f61f0747903f7a3afb7614851ab2e99caff3f326ad238e7c306777f9349d667a",
+        "presentation_aliases": [],
+        "whole_item_aliases": []
+      }
+    ],
+    "stale": [
+      {
+        "plan_item_id": "item_1",
+        "food_id": "food_1",
+        "kind": "exact_authoritative",
+        "binding_sha256": "82b01771c7998d5e0fe3ba1cab98e0023f9a1ca2da6f7cbda42bd0ed62cc7e6a",
+        "presentation_aliases": [],
+        "whole_item_aliases": []
+      },
+      {
+        "plan_item_id": "item_2",
+        "food_id": "food_2",
+        "kind": "descriptive_only",
+        "binding_sha256": "414e902fd457ba737581c8da748f9cde71053fd6e9c04844bab9b19ef1ffa9e2",
+        "presentation_aliases": [],
+        "whole_item_aliases": []
+      },
+      {
+        "plan_item_id": "item_3",
+        "food_id": "food_7",
+        "kind": "exact_authoritative",
+        "binding_sha256": "f61f0747903f7a3afb7614851ab2e99caff3f326ad238e7c306777f9349d667a",
+        "presentation_aliases": [],
+        "whole_item_aliases": []
+      }
+    ],
+    "draft_biscuit": [
+      {
+        "plan_item_id": "item_1",
+        "food_id": "food_1",
+        "kind": "exact_authoritative",
+        "binding_sha256": "82b01771c7998d5e0fe3ba1cab98e0023f9a1ca2da6f7cbda42bd0ed62cc7e6a",
+        "presentation_aliases": [],
+        "whole_item_aliases": []
+      },
+      {
+        "plan_item_id": "item_2",
+        "food_id": "food_2",
+        "kind": "descriptive_only",
+        "binding_sha256": "414e902fd457ba737581c8da748f9cde71053fd6e9c04844bab9b19ef1ffa9e2",
+        "presentation_aliases": [],
+        "whole_item_aliases": []
+      },
+      {
+        "plan_item_id": "item_3",
+        "food_id": "food_8",
+        "kind": "exact_authoritative",
+        "binding_sha256": "f61f0747903f7a3afb7614851ab2e99caff3f326ad238e7c306777f9349d667a",
+        "presentation_aliases": [],
+        "whole_item_aliases": []
+      }
+    ],
+    "draft_number": [
+      {
+        "plan_item_id": "item_1",
+        "food_id": "food_1",
+        "kind": "exact_authoritative",
+        "binding_sha256": "82b01771c7998d5e0fe3ba1cab98e0023f9a1ca2da6f7cbda42bd0ed62cc7e6a",
+        "presentation_aliases": [],
+        "whole_item_aliases": []
+      },
+      {
+        "plan_item_id": "item_2",
+        "food_id": "food_2",
+        "kind": "descriptive_only",
+        "binding_sha256": "414e902fd457ba737581c8da748f9cde71053fd6e9c04844bab9b19ef1ffa9e2",
+        "presentation_aliases": [],
+        "whole_item_aliases": []
+      },
+      {
+        "plan_item_id": "item_3",
+        "food_id": "food_8",
+        "kind": "exact_authoritative",
+        "binding_sha256": "f61f0747903f7a3afb7614851ab2e99caff3f326ad238e7c306777f9349d667a",
+        "presentation_aliases": [],
+        "whole_item_aliases": []
+      }
+    ],
+    "draft_rolls": [
+      {
+        "plan_item_id": "item_1",
+        "food_id": "food_1",
+        "kind": "exact_authoritative",
+        "binding_sha256": "82b01771c7998d5e0fe3ba1cab98e0023f9a1ca2da6f7cbda42bd0ed62cc7e6a",
+        "presentation_aliases": [],
+        "whole_item_aliases": []
+      },
+      {
+        "plan_item_id": "item_2",
+        "food_id": "food_2",
+        "kind": "descriptive_only",
+        "binding_sha256": "414e902fd457ba737581c8da748f9cde71053fd6e9c04844bab9b19ef1ffa9e2",
+        "presentation_aliases": [],
+        "whole_item_aliases": []
+      },
+      {
+        "plan_item_id": "item_3",
+        "food_id": "food_8",
+        "kind": "exact_authoritative",
+        "binding_sha256": "f61f0747903f7a3afb7614851ab2e99caff3f326ad238e7c306777f9349d667a",
+        "presentation_aliases": [],
+        "whole_item_aliases": []
+      }
+    ],
+    "draft_identity": [
+      {
+        "plan_item_id": "item_1",
+        "food_id": "food_1",
+        "kind": "exact_authoritative",
+        "binding_sha256": "82b01771c7998d5e0fe3ba1cab98e0023f9a1ca2da6f7cbda42bd0ed62cc7e6a",
+        "presentation_aliases": [],
+        "whole_item_aliases": []
+      },
+      {
+        "plan_item_id": "item_2",
+        "food_id": "food_2",
+        "kind": "descriptive_only",
+        "binding_sha256": "414e902fd457ba737581c8da748f9cde71053fd6e9c04844bab9b19ef1ffa9e2",
+        "presentation_aliases": [],
+        "whole_item_aliases": []
+      },
+      {
+        "plan_item_id": "item_3",
+        "food_id": "food_8",
+        "kind": "exact_authoritative",
+        "binding_sha256": "f61f0747903f7a3afb7614851ab2e99caff3f326ad238e7c306777f9349d667a",
+        "presentation_aliases": [],
+        "whole_item_aliases": []
+      }
+    ],
+    "only_eggs": [
+      {
+        "plan_item_id": "item_1",
+        "food_id": "food_2",
+        "kind": "descriptive_only",
+        "binding_sha256": "414e902fd457ba737581c8da748f9cde71053fd6e9c04844bab9b19ef1ffa9e2",
+        "presentation_aliases": [],
+        "whole_item_aliases": []
+      }
+    ],
+    "visual": [
+      {
+        "plan_item_id": "item_1",
+        "food_id": "food_6",
+        "kind": "reversible_calibrated",
+        "binding_sha256": "aae83ee837ab937bb94796d6ea01d71f55e4a1375a5dfed4a14446def0ebcfcb",
+        "presentation_aliases": [
+          "quarter piece",
+          "quarter pieces",
+          "sweet potato quarter piece",
+          "sweet potato quarter pieces"
+        ],
+        "whole_item_aliases": [
+          "sweet potato",
+          "sweet potatoes",
+          "whole sweet potato",
+          "whole sweet potatoes"
+        ]
+      },
+      {
+        "plan_item_id": "item_2",
+        "food_id": "food_5",
+        "kind": "descriptive_only",
+        "binding_sha256": "0b92758b35ab88d2d1081c864f772c6ee0ba4bdf649e278ebf7502fe78fa3e5e",
+        "presentation_aliases": [],
+        "whole_item_aliases": []
+      }
+    ],
+    "ambiguous": [
+      {
+        "plan_item_id": "item_1",
+        "food_id": "food_8",
+        "kind": "reversible_calibrated",
+        "binding_sha256": "aae83ee837ab937bb94796d6ea01d71f55e4a1375a5dfed4a14446def0ebcfcb",
+        "presentation_aliases": [
+          "quarter piece",
+          "quarter pieces",
+          "sweet potato quarter piece",
+          "sweet potato quarter pieces"
+        ],
+        "whole_item_aliases": [
+          "sweet potato",
+          "sweet potatoes",
+          "whole sweet potato",
+          "whole sweet potatoes"
+        ]
+      },
+      {
+        "plan_item_id": "item_2",
+        "food_id": "food_7",
+        "kind": "descriptive_only",
+        "binding_sha256": "0b92758b35ab88d2d1081c864f772c6ee0ba4bdf649e278ebf7502fe78fa3e5e",
+        "presentation_aliases": [],
+        "whole_item_aliases": []
+      }
+    ]
+  },
+  "models": [
+    "openai/gpt-5.6-luna",
+    "openai/gpt-6-luna"
+  ],
+  "thinking": "high",
+  "openclaw_version": "2026.9.6",
+  "cases": 12,
+  "attempts_per_model": 26,
+  "production_changes": false
+}

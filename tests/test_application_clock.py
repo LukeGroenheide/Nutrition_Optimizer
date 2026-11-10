@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tests.catalog_plan_fixture import pin_fixture_plan
+
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -116,11 +118,11 @@ class ActiveMealPlanContextClockTests(unittest.TestCase):
         self.state = DurableMealState(self.catalog)
         dinner_food = self._food("Dinner Chicken", "Dinner")
         self.dinner_plan = self.state.save_meal_plan(
-            MealPlan(
+            pin_fixture_plan(self.state, MealPlan(
                 SERVICE_DATE,
                 "Dinner",
                 (PlannedMealItem(dinner_food, Decimal("1"), "one chicken"),),
-            ),
+            )),
             plan_id="detroit-midnight-dinner",
         )
 
@@ -190,11 +192,11 @@ class ActiveMealPlanContextClockTests(unittest.TestCase):
     def test_existing_ambiguity_behavior_is_unchanged(self) -> None:
         breakfast_food = self._food("Breakfast Eggs", "Breakfast")
         self.state.save_meal_plan(
-            MealPlan(
+            pin_fixture_plan(self.state, MealPlan(
                 SERVICE_DATE,
                 "Breakfast",
                 (PlannedMealItem(breakfast_food, Decimal("1"), "two eggs"),),
-            ),
+            )),
             plan_id="detroit-midnight-breakfast",
         )
         resolver = ActiveMealPlanContextResolver(

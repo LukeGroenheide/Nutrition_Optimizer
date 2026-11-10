@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tests.catalog_plan_fixture import pin_fixture_plan
+
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from decimal import Decimal
@@ -150,7 +152,7 @@ class MealReportRoutingTests(unittest.TestCase):
     def _save(self, *slots: str):
         return {
             slot: self.state.save_meal_plan(
-                self._plan(slot),
+                pin_fixture_plan(self.state, self._plan(slot)),
                 meal_slot=slot,
                 plan_id=f"{slot}-plan",
             )

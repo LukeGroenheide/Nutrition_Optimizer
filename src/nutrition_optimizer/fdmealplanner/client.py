@@ -11,6 +11,11 @@ import base64
 import calendar
 import json
 import time
+import logging
+import random
+import math
+from email.utils import parsedate_to_datetime
+from datetime import datetime, timezone
 from collections.abc import Callable, Mapping, Sequence
 from datetime import date
 from typing import Any
@@ -20,6 +25,8 @@ from curl_cffi import requests
 
 from ..meal_identity import MEAL_PERIOD_IDS as DINING_PERIOD_IDS
 from .models import FDApplicationConfiguration, FDMealsPayload
+
+_LOGGER = logging.getLogger(__name__)
 
 DEFAULT_FRONTEND_ORIGIN = "https://www.fdmealplanner.com"
 DEFAULT_APPLICATION_DATA_URL = (
@@ -61,10 +68,11 @@ class FDMealPlannerProtocolError(FDMealPlannerError):
 class FDMealPlannerHTTPError(FDMealPlannerError):
     """A public request returned a non-success HTTP status."""
 
-    def __init__(self, status_code: int, url: str) -> None:
+    def __init__(self, status_code: int, url: str, *, phase: str = 'unknown') -> None:
         super().__init__(f"FDMealPlanner request failed with HTTP {status_code}: {url}")
         self.status_code = status_code
         self.url = url
+        self.phase = phase
 
 
 class FDMealPlannerDependencyError(FDMealPlannerError):
@@ -255,6 +263,8 @@ class FDMealPlannerClient:
         timeout: float = 30.0,
         clock: Callable[[], int] | None = None,
         encryptor: Callable[[str, str], str] | None = None,
+        sleeper: Callable[[float], None] = time.sleep,
+        retry_budget: float = 60.0,
     ) -> None:
         if not _is_https_url(application_data_url):
             raise ValueError("application_data_url must be an HTTPS URL")
@@ -262,6 +272,8 @@ class FDMealPlannerClient:
             raise ValueError("anonymous_token_origin must be an HTTPS URL")
         if not _is_https_url(location_search_url):
             raise ValueError("location_search_url must be an HTTPS URL")
+        if not math.isfinite(retry_budget) or retry_budget <= 0:
+            raise ValueError("retry_budget must be finite and positive")
         if timeout <= 0:
             raise ValueError("timeout must be positive")
         self._http = http if http is not None else requests.Session(impersonate="chrome")
@@ -272,6 +284,8 @@ class FDMealPlannerClient:
         self._public_client_secret_key = public_client_secret_key
         self._device_type = device_type
         self._timeout = timeout
+        self._sleeper = sleeper
+        self._retry_budget = retry_budget
         self._clock = clock or (lambda: int(time.time() * 1000))
         self._encryptor = encryptor or _encrypt_guest_message
         self._configuration: FDApplicationConfiguration | None = None
@@ -284,6 +298,7 @@ class FDMealPlannerClient:
             "GET",
             self._application_data_url,
             headers={"Accept": "application/json"},
+            phase='bootstrap',
         )
         configuration = parse_initial_application_data(
             initial_payload,
@@ -319,6 +334,7 @@ class FDMealPlannerClient:
             token_url,
             headers={"Accept": "application/json", "Content-Type": "application/json"},
             json_body=body,
+            phase='token',
         )
         data = payload.get("data")
         if not isinstance(data, Mapping):
@@ -328,68 +344,79 @@ class FDMealPlannerClient:
             raise FDMealPlannerProtocolError("anonymous token response has no access token")
         return token.strip()
 
-    def _request_json(
-        self,
-        method: str,
-        url: str,
-        *,
-        params: Mapping[str, Any] | None = None,
-        headers: Mapping[str, str] | None = None,
-        json_body: Mapping[str, Any] | None = None,
-    ) -> Mapping[str, Any]:
-        request_headers = dict(headers or {})
-        try:
-            if method == "GET":
-                response = self._http.get(
-                    url,
-                    params=dict(params or {}),
-                    headers=request_headers,
-                    timeout=self._timeout,
-                )
-            elif method == "POST":
-                response = self._http.post(
-                    url,
-                    json=dict(json_body or {}),
-                    headers=request_headers,
-                    timeout=self._timeout,
-                )
-            else:
-                raise ValueError(f"unsupported HTTP method: {method}")
-        except FDMealPlannerError:
-            raise
-        except Exception as exc:
-            raise FDMealPlannerError(f"FDMealPlanner request could not be sent: {url}") from exc
-        return _response_json(response, url=url)
+    def _request_json(self, method, url, *, params=None, headers=None, json_body=None, phase='unknown'):
+        """Retry only bounded public GETs; errors never become empty menus.
 
-    def _authorized_json(
-        self,
-        *,
-        tenant_id: int,
-        url: str,
-        params: Mapping[str, Any],
-    ) -> Mapping[str, Any]:
+        Guest token POSTs are not replayed. A bootstrap 404 gets one confirmation
+        retry; other 404s are terminal. Retry-After beyond the budget fails closed.
+        """
+        if method not in ('GET', 'POST'):
+            raise ValueError(f'unsupported HTTP method: {method}')
+        deadline = time.monotonic() + self._retry_budget
+        failure = FDMealPlannerError(f'FD {phase} retry budget exhausted: {url}')
+        failure.phase = phase
+        for attempt in range(3 if method == 'GET' else 1):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            response = None
+            try:
+                kwargs = dict(headers=dict(headers or {}), timeout=min(self._timeout, remaining))
+                if method == 'GET':
+                    response = self._http.get(url, params=dict(params or {}), **kwargs)
+                else:
+                    response = self._http.post(url, json=dict(json_body or {}), **kwargs)
+            except Exception as error:
+                failure = FDMealPlannerError(f'FD {phase} request could not be sent ({type(error).__name__}): {url}')
+                failure.phase = phase
+            else:
+                try:
+                    return _response_json(response, url=url)
+                except FDMealPlannerHTTPError as error:
+                    error.phase = phase
+                    failure = error
+                except FDMealPlannerProtocolError as error:
+                    error.phase = phase
+                    _LOGGER.warning('FD phase=%s invalid JSON/schema url=%s', phase, url)
+                    raise
+            status = getattr(failure, 'status_code', None)
+            transient = status in (408, 429, 500, 502, 503, 504) or response is None
+            retry404 = phase == 'bootstrap' and status == 404 and (attempt == 0)
+            retry = method == 'GET' and attempt < 2 and (transient or retry404)
+            _LOGGER.warning('FD phase=%s attempt=%s status=%s retry=%s url=%s', phase, attempt + 1, status or 'network_error', retry, url)
+            if not retry:
+                raise failure
+            delay = random.uniform(0.125, 0.25) if attempt == 0 else random.uniform(0.5, 1.0)
+            retry_after = getattr(response, 'headers', {}).get('Retry-After') if response is not None else None
+            if retry_after:
+                try:
+                    requested = float(retry_after)
+                except ValueError:
+                    try:
+                        requested = (parsedate_to_datetime(retry_after) - datetime.now(timezone.utc)).total_seconds()
+                    except (TypeError, ValueError, OverflowError):
+                        raise failure
+                if not math.isfinite(requested):
+                    raise failure
+                delay = max(delay, requested)
+            if delay > 5 or delay >= deadline - time.monotonic():
+                raise failure
+            self._sleeper(delay)
+        raise failure
+
+    def _authorized_json(self, *, tenant_id: int, url: str, params: Mapping[str, Any]) -> Mapping[str, Any]:
         for attempt in range(2):
-            if self._configuration is None or self._configuration.tenant_id != tenant_id or not self._access_token:
+            if self._configuration is None or self._configuration.tenant_id != tenant_id or (not self._access_token):
                 self.bootstrap(tenant_id=tenant_id)
             assert self._access_token is not None
-            headers = {
-                "Accept": "application/json",
-                "Authorization": f"Bearer {self._access_token}",
-            }
+            headers = {'Accept': 'application/json', 'Authorization': f'Bearer {self._access_token}'}
             try:
-                response = self._http.get(
-                    url,
-                    params=dict(params),
-                    headers=headers,
-                    timeout=self._timeout,
-                )
-            except Exception as exc:
-                raise FDMealPlannerError(f"FDMealPlanner request could not be sent: {url}") from exc
-            if _response_status(response) == 401 and attempt == 0:
+                return self._request_json('GET', url, params=params, headers=headers, phase='meals' if url == self._configuration.menu_url else 'meal_periods')
+            except FDMealPlannerHTTPError as error:
+                if error.status_code != 401 or attempt != 0:
+                    raise
                 self._access_token = None
                 self._configuration = None
-                continue
-            return _response_json(response, url=url)
         raise FDMealPlannerHTTPError(401, url)
 
     def search_locations(self, *, search_text: str | None = None) -> tuple[Mapping[str, Any], ...]:

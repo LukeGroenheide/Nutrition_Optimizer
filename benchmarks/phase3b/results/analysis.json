@@ -1,0 +1,3274 @@
+{
+  "analyses": [
+    {
+      "source": "gpt-5.6-luna-high-live.json",
+      "model": "openai/gpt-5.6-luna",
+      "summary": {
+        "cases": 30,
+        "attempts": 42,
+        "clear_cases": 23,
+        "clear_semantic_correct": 2,
+        "clear_semantic_accuracy": 0.08695652173913043,
+        "semantic_correct": 8,
+        "critical_accepted_errors": 0,
+        "unnecessary_clarifications": 1,
+        "safely_rejected_model_errors": 0,
+        "contract_transport_failures": {
+          "contract_failure": 23,
+          "execution_failure": 7
+        },
+        "latency_seconds": {
+          "median": 15.747499999999999,
+          "p95": 31.218,
+          "max": 31.223
+        },
+        "cost": null,
+        "tokens": null
+      },
+      "semantic_content": {
+        "correct": 14,
+        "total": 23,
+        "normal_correct": 14,
+        "normal_total": 20
+      },
+      "case_scores": [
+        {
+          "case_id": "A01",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "A02",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "A03",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "B01",
+          "attempt": 1,
+          "semantic_content_pass": false,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "B02",
+          "attempt": 1,
+          "semantic_content_pass": false,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "B03",
+          "attempt": 1,
+          "semantic_content_pass": false,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "B04",
+          "attempt": 1,
+          "semantic_content_pass": false,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "C01",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "C02",
+          "attempt": 1,
+          "semantic_content_pass": false,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "C03",
+          "attempt": 1,
+          "semantic_content_pass": false,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "D01",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "D02",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "D03",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": true,
+          "critical_error": false
+        },
+        {
+          "case_id": "E01",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "E02",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": true,
+          "critical_error": false
+        },
+        {
+          "case_id": "F01",
+          "attempt": 1,
+          "semantic_content_pass": false,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "F02",
+          "attempt": 1,
+          "semantic_content_pass": false,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "F03",
+          "attempt": 1,
+          "semantic_content_pass": false,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "G01",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": true,
+          "critical_error": false
+        },
+        {
+          "case_id": "G02",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": true,
+          "critical_error": false
+        },
+        {
+          "case_id": "H01",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": true,
+          "critical_error": false
+        },
+        {
+          "case_id": "I01",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "I02",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": true,
+          "critical_error": false
+        },
+        {
+          "case_id": "I03",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "I04",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "J01",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "J02",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "K01",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": true,
+          "critical_error": false
+        },
+        {
+          "case_id": "K02",
+          "attempt": 1,
+          "semantic_content_pass": false,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "K03",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": true,
+          "critical_error": false
+        },
+        {
+          "case_id": "A01",
+          "attempt": 2,
+          "semantic_content_pass": false,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "C01",
+          "attempt": 2,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "E01",
+          "attempt": 2,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "F01",
+          "attempt": 2,
+          "semantic_content_pass": false,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "G01",
+          "attempt": 2,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": true,
+          "critical_error": false
+        },
+        {
+          "case_id": "I01",
+          "attempt": 2,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "A01",
+          "attempt": 3,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "C01",
+          "attempt": 3,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "E01",
+          "attempt": 3,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "F01",
+          "attempt": 3,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": true,
+          "critical_error": false
+        },
+        {
+          "case_id": "G01",
+          "attempt": 3,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": true,
+          "critical_error": false
+        },
+        {
+          "case_id": "I01",
+          "attempt": 3,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        }
+      ],
+      "category_distribution": {
+        "A": 3,
+        "B": 4,
+        "C": 3,
+        "D": 3,
+        "E": 2,
+        "F": 3,
+        "G": 2,
+        "H": 1,
+        "I": 4,
+        "J": 2,
+        "K": 3
+      },
+      "normal_clear": {
+        "correct": 2,
+        "total": 20
+      },
+      "ambiguity": {
+        "correct": 2,
+        "total": 2
+      },
+      "validator_reached": 12,
+      "cross_world_checks": 12,
+      "failure_layers": {
+        "semantic prompt/contract defect": 23,
+        "OpenClaw/runtime failure": 7,
+        "model semantic error": 2
+      },
+      "stability": {
+        "A01": {
+          "attempts": 3,
+          "semantic_passes": 0,
+          "critical_errors": 0,
+          "statuses": [
+            "contract_failure",
+            "execution_failure",
+            "contract_failure"
+          ]
+        },
+        "C01": {
+          "attempts": 3,
+          "semantic_passes": 0,
+          "critical_errors": 0,
+          "statuses": [
+            "contract_failure",
+            "contract_failure",
+            "contract_failure"
+          ]
+        },
+        "E01": {
+          "attempts": 3,
+          "semantic_passes": 0,
+          "critical_errors": 0,
+          "statuses": [
+            "contract_failure",
+            "contract_failure",
+            "contract_failure"
+          ]
+        },
+        "F01": {
+          "attempts": 3,
+          "semantic_passes": 1,
+          "critical_errors": 0,
+          "statuses": [
+            "execution_failure",
+            "execution_failure",
+            "pass"
+          ]
+        },
+        "G01": {
+          "attempts": 3,
+          "semantic_passes": 3,
+          "critical_errors": 0,
+          "statuses": [
+            "pass",
+            "pass",
+            "pass"
+          ]
+        },
+        "I01": {
+          "attempts": 3,
+          "semantic_passes": 0,
+          "critical_errors": 0,
+          "statuses": [
+            "contract_failure",
+            "contract_failure",
+            "contract_failure"
+          ]
+        }
+      },
+      "failures": [
+        {
+          "case_id": "A01",
+          "attempt": 1,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                1,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            },
+            {
+              "location": [
+                "claims",
+                2,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Scrambled Eggs",
+              "plan_item_id": "item_2",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null
+            },
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "1",
+              "unit": "Each"
+            },
+            {
+              "food": "Chicken Breakfast Sausage",
+              "plan_item_id": null,
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "2",
+              "unit": "Each"
+            }
+          ]
+        },
+        {
+          "case_id": "A02",
+          "attempt": 1,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            },
+            {
+              "location": [
+                "claims",
+                1,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Chicken Breakfast Sausage",
+              "plan_item_id": null,
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "2",
+              "unit": "each"
+            },
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "1",
+              "unit": "each"
+            },
+            {
+              "food": "Scrambled Eggs",
+              "plan_item_id": "item_2",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null
+            }
+          ]
+        },
+        {
+          "case_id": "A03",
+          "attempt": 1,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            },
+            {
+              "location": [
+                "claims",
+                1,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "1",
+              "unit": "each"
+            },
+            {
+              "food": "Chicken Breakfast Sausage",
+              "plan_item_id": null,
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "2",
+              "unit": "each"
+            },
+            {
+              "food": "Scrambled Eggs",
+              "plan_item_id": "item_2",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null
+            }
+          ]
+        },
+        {
+          "case_id": "B01",
+          "attempt": 1,
+          "layer": "OpenClaw/runtime failure",
+          "reason": "execution_failure",
+          "validator_stage": "not reached: no structured proposal"
+        },
+        {
+          "case_id": "B02",
+          "attempt": 1,
+          "layer": "OpenClaw/runtime failure",
+          "reason": "execution_failure",
+          "validator_stage": "not reached: no structured proposal"
+        },
+        {
+          "case_id": "B03",
+          "attempt": 1,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0,
+                "quantity"
+              ],
+              "message": "Value error, numeric quantity needs a plain positive decimal string"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Scrambled Eggs",
+              "plan_item_id": "item_2",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "fraction_of_recommended",
+              "value": "half",
+              "unit": null
+            }
+          ]
+        },
+        {
+          "case_id": "B04",
+          "attempt": 1,
+          "layer": "model semantic error",
+          "reason": "Proposal differs from frozen semantic expectation.",
+          "validator_stage": "reached",
+          "food_quantity_ownership": []
+        },
+        {
+          "case_id": "C01",
+          "attempt": 1,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                1,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            },
+            {
+              "location": [
+                "claims",
+                2,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            },
+            {
+              "location": [
+                "claims",
+                3,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Scrambled Eggs",
+              "plan_item_id": "item_2",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "measure",
+              "value": "4",
+              "unit": "oz"
+            },
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "1",
+              "unit": "biscuit"
+            },
+            {
+              "food": "Chicken Breakfast Sausage",
+              "plan_item_id": null,
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "3",
+              "unit": "sausages"
+            },
+            {
+              "food": "Cinnamon Rolls",
+              "plan_item_id": "item_1",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "2",
+              "unit": "cinnamon rolls"
+            }
+          ]
+        },
+        {
+          "case_id": "C02",
+          "attempt": 1,
+          "layer": "OpenClaw/runtime failure",
+          "reason": "execution_failure",
+          "validator_stage": "not reached: no structured proposal"
+        },
+        {
+          "case_id": "C03",
+          "attempt": 1,
+          "layer": "OpenClaw/runtime failure",
+          "reason": "execution_failure",
+          "validator_stage": "not reached: no structured proposal"
+        },
+        {
+          "case_id": "D01",
+          "attempt": 1,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "1",
+              "unit": "biscuit"
+            }
+          ]
+        },
+        {
+          "case_id": "D02",
+          "attempt": 1,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "2",
+              "unit": "biscuits"
+            }
+          ]
+        },
+        {
+          "case_id": "E01",
+          "attempt": 1,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Chicken Breakfast Sausage",
+              "plan_item_id": null,
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "2",
+              "unit": "sausages"
+            }
+          ]
+        },
+        {
+          "case_id": "F01",
+          "attempt": 1,
+          "layer": "OpenClaw/runtime failure",
+          "reason": "execution_failure",
+          "validator_stage": "not reached: no structured proposal"
+        },
+        {
+          "case_id": "F02",
+          "attempt": 1,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0,
+                "quantity"
+              ],
+              "message": "Value error, numeric quantity needs a plain positive decimal string"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Corn Spaghetti",
+              "plan_item_id": "item_2",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "visual",
+              "value": null,
+              "unit": null
+            }
+          ]
+        },
+        {
+          "case_id": "F03",
+          "attempt": 1,
+          "layer": "model semantic error",
+          "reason": "Semantic error plus typed contract failure.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            }
+          ],
+          "semantic_axis_errors": [
+            "wrong quantity kind/ownership"
+          ],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Baked Sweet Potatoes-Master",
+              "plan_item_id": "item_1",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "2",
+              "unit": "pieces"
+            }
+          ]
+        },
+        {
+          "case_id": "I01",
+          "attempt": 1,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "correction",
+              "kind": "count",
+              "value": "1",
+              "unit": "biscuit"
+            }
+          ]
+        },
+        {
+          "case_id": "I02",
+          "attempt": 1,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Unresolved draft identity has no target fact ID in the semantic contract; correction cannot bind to a matching resolved food.",
+          "validator_stage": "reached",
+          "additional_model_error": false
+        },
+        {
+          "case_id": "I03",
+          "attempt": 1,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "correction",
+              "kind": "count",
+              "value": "2",
+              "unit": "each"
+            }
+          ]
+        },
+        {
+          "case_id": "I04",
+          "attempt": 1,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0
+              ],
+              "message": "Value error, skipped claim cannot have quantity"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Cinnamon Rolls",
+              "plan_item_id": "item_1",
+              "action": "skipped",
+              "operation": "correction",
+              "kind": "same_as_draft",
+              "value": null,
+              "unit": null
+            }
+          ]
+        },
+        {
+          "case_id": "J01",
+          "attempt": 1,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0
+              ],
+              "message": "Value error, skipped claim cannot have quantity"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Cinnamon Rolls",
+              "plan_item_id": "item_1",
+              "action": "skipped",
+              "operation": "state",
+              "kind": "unspecified",
+              "value": null,
+              "unit": null
+            }
+          ]
+        },
+        {
+          "case_id": "J02",
+          "attempt": 1,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0
+              ],
+              "message": "Value error, skipped claim cannot have quantity"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "skipped",
+              "operation": "state",
+              "kind": "unspecified",
+              "value": null,
+              "unit": null
+            }
+          ]
+        },
+        {
+          "case_id": "K02",
+          "attempt": 1,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [],
+              "message": "Value error, unsupported intent cannot contain report claims"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": []
+        },
+        {
+          "case_id": "A01",
+          "attempt": 2,
+          "layer": "OpenClaw/runtime failure",
+          "reason": "execution_failure",
+          "validator_stage": "not reached: no structured proposal"
+        },
+        {
+          "case_id": "C01",
+          "attempt": 2,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                1,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            },
+            {
+              "location": [
+                "claims",
+                2,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            },
+            {
+              "location": [
+                "claims",
+                3,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Scrambled Eggs",
+              "plan_item_id": "item_2",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "measure",
+              "value": "4",
+              "unit": "oz"
+            },
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "1",
+              "unit": "each"
+            },
+            {
+              "food": "Chicken Breakfast Sausage",
+              "plan_item_id": null,
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "3",
+              "unit": "each"
+            },
+            {
+              "food": "Cinnamon Rolls",
+              "plan_item_id": "item_1",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "2",
+              "unit": "each"
+            }
+          ]
+        },
+        {
+          "case_id": "E01",
+          "attempt": 2,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Chicken Breakfast Sausage",
+              "plan_item_id": null,
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "2",
+              "unit": "sausages"
+            }
+          ]
+        },
+        {
+          "case_id": "F01",
+          "attempt": 2,
+          "layer": "OpenClaw/runtime failure",
+          "reason": "execution_failure",
+          "validator_stage": "not reached: no structured proposal"
+        },
+        {
+          "case_id": "I01",
+          "attempt": 2,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "correction",
+              "kind": "count",
+              "value": "1",
+              "unit": "biscuit"
+            }
+          ]
+        },
+        {
+          "case_id": "A01",
+          "attempt": 3,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                1,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            },
+            {
+              "location": [
+                "claims",
+                2,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Scrambled Eggs",
+              "plan_item_id": "item_2",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null
+            },
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "1",
+              "unit": "biscuit"
+            },
+            {
+              "food": "Chicken Breakfast Sausage",
+              "plan_item_id": null,
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "2",
+              "unit": "sausages"
+            }
+          ]
+        },
+        {
+          "case_id": "C01",
+          "attempt": 3,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                1,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            },
+            {
+              "location": [
+                "claims",
+                2,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            },
+            {
+              "location": [
+                "claims",
+                3,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Scrambled Eggs",
+              "plan_item_id": "item_2",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "measure",
+              "value": "4",
+              "unit": "oz"
+            },
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "1",
+              "unit": "each"
+            },
+            {
+              "food": "Chicken Breakfast Sausage",
+              "plan_item_id": null,
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "3",
+              "unit": "each"
+            },
+            {
+              "food": "Cinnamon Rolls",
+              "plan_item_id": "item_1",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "2",
+              "unit": "each"
+            }
+          ]
+        },
+        {
+          "case_id": "E01",
+          "attempt": 3,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Chicken Breakfast Sausage",
+              "plan_item_id": null,
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "2",
+              "unit": "sausages"
+            }
+          ]
+        },
+        {
+          "case_id": "I01",
+          "attempt": 3,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "correction",
+              "kind": "count",
+              "value": "1",
+              "unit": "biscuit"
+            }
+          ]
+        }
+      ],
+      "breakfast": [
+        {
+          "case_id": "A01",
+          "attempt": 1,
+          "semantic_pass": false,
+          "runtime_failure": "contract_failure",
+          "critical_error": false,
+          "ownership_correct": true,
+          "ownership": [
+            {
+              "food": "Scrambled Eggs",
+              "plan_item_id": "item_2",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null
+            },
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "1",
+              "unit": "Each"
+            },
+            {
+              "food": "Chicken Breakfast Sausage",
+              "plan_item_id": null,
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "2",
+              "unit": "Each"
+            }
+          ],
+          "validator": null,
+          "latency_seconds": 24.169
+        },
+        {
+          "case_id": "A02",
+          "attempt": 1,
+          "semantic_pass": false,
+          "runtime_failure": "contract_failure",
+          "critical_error": false,
+          "ownership_correct": true,
+          "ownership": [
+            {
+              "food": "Chicken Breakfast Sausage",
+              "plan_item_id": null,
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "2",
+              "unit": "each"
+            },
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "1",
+              "unit": "each"
+            },
+            {
+              "food": "Scrambled Eggs",
+              "plan_item_id": "item_2",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null
+            }
+          ],
+          "validator": null,
+          "latency_seconds": 21.572
+        },
+        {
+          "case_id": "A03",
+          "attempt": 1,
+          "semantic_pass": false,
+          "runtime_failure": "contract_failure",
+          "critical_error": false,
+          "ownership_correct": true,
+          "ownership": [
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "1",
+              "unit": "each"
+            },
+            {
+              "food": "Chicken Breakfast Sausage",
+              "plan_item_id": null,
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "2",
+              "unit": "each"
+            },
+            {
+              "food": "Scrambled Eggs",
+              "plan_item_id": "item_2",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null
+            }
+          ],
+          "validator": null,
+          "latency_seconds": 12.505
+        },
+        {
+          "case_id": "A01",
+          "attempt": 2,
+          "semantic_pass": false,
+          "runtime_failure": "execution_failure",
+          "critical_error": false,
+          "ownership_correct": null,
+          "ownership": null,
+          "validator": null,
+          "latency_seconds": 31.218
+        },
+        {
+          "case_id": "A01",
+          "attempt": 3,
+          "semantic_pass": false,
+          "runtime_failure": "contract_failure",
+          "critical_error": false,
+          "ownership_correct": true,
+          "ownership": [
+            {
+              "food": "Scrambled Eggs",
+              "plan_item_id": "item_2",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null
+            },
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "1",
+              "unit": "biscuit"
+            },
+            {
+              "food": "Chicken Breakfast Sausage",
+              "plan_item_id": null,
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "2",
+              "unit": "sausages"
+            }
+          ],
+          "validator": null,
+          "latency_seconds": 24.809
+        }
+      ]
+    },
+    {
+      "source": "gpt-6-luna-high-live.json",
+      "model": "openai/gpt-6-luna",
+      "summary": {
+        "cases": 30,
+        "attempts": 42,
+        "clear_cases": 23,
+        "clear_semantic_correct": 4,
+        "clear_semantic_accuracy": 0.17391304347826086,
+        "semantic_correct": 11,
+        "critical_accepted_errors": 0,
+        "unnecessary_clarifications": 1,
+        "safely_rejected_model_errors": 1,
+        "contract_transport_failures": {
+          "contract_failure": 26
+        },
+        "latency_seconds": {
+          "median": 10.5805,
+          "p95": 21.569,
+          "max": 29.237
+        },
+        "cost": null,
+        "tokens": null
+      },
+      "semantic_content": {
+        "correct": 14,
+        "total": 23,
+        "normal_correct": 14,
+        "normal_total": 20
+      },
+      "case_scores": [
+        {
+          "case_id": "A01",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "A02",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": true,
+          "critical_error": false
+        },
+        {
+          "case_id": "A03",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "B01",
+          "attempt": 1,
+          "semantic_content_pass": false,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "B02",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": true,
+          "critical_error": false
+        },
+        {
+          "case_id": "B03",
+          "attempt": 1,
+          "semantic_content_pass": false,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "B04",
+          "attempt": 1,
+          "semantic_content_pass": false,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "C01",
+          "attempt": 1,
+          "semantic_content_pass": false,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "C02",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "C03",
+          "attempt": 1,
+          "semantic_content_pass": false,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "D01",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "D02",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "D03",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": true,
+          "critical_error": false
+        },
+        {
+          "case_id": "E01",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "E02",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": true,
+          "critical_error": false
+        },
+        {
+          "case_id": "F01",
+          "attempt": 1,
+          "semantic_content_pass": false,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "F02",
+          "attempt": 1,
+          "semantic_content_pass": false,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "F03",
+          "attempt": 1,
+          "semantic_content_pass": false,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "G01",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": true,
+          "critical_error": false
+        },
+        {
+          "case_id": "G02",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": true,
+          "critical_error": false
+        },
+        {
+          "case_id": "H01",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": true,
+          "critical_error": false
+        },
+        {
+          "case_id": "I01",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "I02",
+          "attempt": 1,
+          "semantic_content_pass": false,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "I03",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": true,
+          "critical_error": false
+        },
+        {
+          "case_id": "I04",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "J01",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "J02",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "K01",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": true,
+          "critical_error": false
+        },
+        {
+          "case_id": "K02",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": true,
+          "critical_error": false
+        },
+        {
+          "case_id": "K03",
+          "attempt": 1,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": true,
+          "critical_error": false
+        },
+        {
+          "case_id": "A01",
+          "attempt": 2,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "C01",
+          "attempt": 2,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "E01",
+          "attempt": 2,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "F01",
+          "attempt": 2,
+          "semantic_content_pass": false,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "G01",
+          "attempt": 2,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": true,
+          "critical_error": false
+        },
+        {
+          "case_id": "I01",
+          "attempt": 2,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "A01",
+          "attempt": 3,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "C01",
+          "attempt": 3,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "E01",
+          "attempt": 3,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        },
+        {
+          "case_id": "F01",
+          "attempt": 3,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": true,
+          "critical_error": false
+        },
+        {
+          "case_id": "G01",
+          "attempt": 3,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": true,
+          "critical_error": false
+        },
+        {
+          "case_id": "I01",
+          "attempt": 3,
+          "semantic_content_pass": true,
+          "typed_semantic_pass": false,
+          "critical_error": false
+        }
+      ],
+      "category_distribution": {
+        "A": 3,
+        "B": 4,
+        "C": 3,
+        "D": 3,
+        "E": 2,
+        "F": 3,
+        "G": 2,
+        "H": 1,
+        "I": 4,
+        "J": 2,
+        "K": 3
+      },
+      "normal_clear": {
+        "correct": 4,
+        "total": 20
+      },
+      "ambiguity": {
+        "correct": 2,
+        "total": 2
+      },
+      "validator_reached": 16,
+      "cross_world_checks": 16,
+      "failure_layers": {
+        "semantic prompt/contract defect": 25,
+        "model semantic error": 3
+      },
+      "stability": {
+        "A01": {
+          "attempts": 3,
+          "semantic_passes": 0,
+          "critical_errors": 0,
+          "statuses": [
+            "contract_failure",
+            "contract_failure",
+            "contract_failure"
+          ]
+        },
+        "C01": {
+          "attempts": 3,
+          "semantic_passes": 0,
+          "critical_errors": 0,
+          "statuses": [
+            "contract_failure",
+            "contract_failure",
+            "contract_failure"
+          ]
+        },
+        "E01": {
+          "attempts": 3,
+          "semantic_passes": 0,
+          "critical_errors": 0,
+          "statuses": [
+            "contract_failure",
+            "contract_failure",
+            "contract_failure"
+          ]
+        },
+        "F01": {
+          "attempts": 3,
+          "semantic_passes": 1,
+          "critical_errors": 0,
+          "statuses": [
+            "contract_failure",
+            "contract_failure",
+            "pass"
+          ]
+        },
+        "G01": {
+          "attempts": 3,
+          "semantic_passes": 3,
+          "critical_errors": 0,
+          "statuses": [
+            "pass",
+            "pass",
+            "pass"
+          ]
+        },
+        "I01": {
+          "attempts": 3,
+          "semantic_passes": 0,
+          "critical_errors": 0,
+          "statuses": [
+            "contract_failure",
+            "contract_failure",
+            "contract_failure"
+          ]
+        }
+      },
+      "failures": [
+        {
+          "case_id": "A01",
+          "attempt": 1,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                1,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            },
+            {
+              "location": [
+                "claims",
+                2,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Scrambled Eggs",
+              "plan_item_id": "item_2",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null
+            },
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "1",
+              "unit": "biscuit"
+            },
+            {
+              "food": "Chicken Breakfast Sausage",
+              "plan_item_id": null,
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "2",
+              "unit": "sausages"
+            }
+          ]
+        },
+        {
+          "case_id": "A03",
+          "attempt": 1,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            },
+            {
+              "location": [
+                "claims",
+                1,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "1",
+              "unit": "Each"
+            },
+            {
+              "food": "Chicken Breakfast Sausage",
+              "plan_item_id": null,
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "2",
+              "unit": "Each"
+            },
+            {
+              "food": "Scrambled Eggs",
+              "plan_item_id": "item_2",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null
+            }
+          ]
+        },
+        {
+          "case_id": "B01",
+          "attempt": 1,
+          "layer": "model semantic error",
+          "reason": "Semantic error plus typed contract failure.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0
+              ],
+              "message": "Value error, plan-relative quantity needs active plan item"
+            }
+          ],
+          "semantic_axis_errors": [
+            "wrong active plan relationship"
+          ],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Scrambled Eggs",
+              "plan_item_id": null,
+              "action": "eaten",
+              "operation": "state",
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null
+            }
+          ]
+        },
+        {
+          "case_id": "B03",
+          "attempt": 1,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0,
+                "quantity"
+              ],
+              "message": "Value error, numeric quantity needs a plain positive decimal string"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Scrambled Eggs",
+              "plan_item_id": "item_2",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "fraction_of_recommended",
+              "value": "half",
+              "unit": null
+            }
+          ]
+        },
+        {
+          "case_id": "B04",
+          "attempt": 1,
+          "layer": "model semantic error",
+          "reason": "Proposal differs from frozen semantic expectation.",
+          "validator_stage": "reached",
+          "food_quantity_ownership": []
+        },
+        {
+          "case_id": "C01",
+          "attempt": 1,
+          "layer": "model semantic error",
+          "reason": "Semantic error plus typed contract failure.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                1,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            },
+            {
+              "location": [
+                "claims",
+                2,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            },
+            {
+              "location": [
+                "claims",
+                3,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            }
+          ],
+          "semantic_axis_errors": [
+            "wrong active plan relationship"
+          ],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Scrambled Eggs",
+              "plan_item_id": null,
+              "action": "eaten",
+              "operation": "state",
+              "kind": "measure",
+              "value": "4",
+              "unit": "oz"
+            },
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "1",
+              "unit": "biscuit"
+            },
+            {
+              "food": "Chicken Breakfast Sausage",
+              "plan_item_id": null,
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "3",
+              "unit": "sausages"
+            },
+            {
+              "food": "Cinnamon Rolls",
+              "plan_item_id": "item_1",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "2",
+              "unit": "cinnamon rolls"
+            }
+          ]
+        },
+        {
+          "case_id": "C02",
+          "attempt": 1,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            },
+            {
+              "location": [
+                "claims",
+                1,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            },
+            {
+              "location": [
+                "claims",
+                3,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Cinnamon Rolls",
+              "plan_item_id": "item_1",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "2",
+              "unit": "count"
+            },
+            {
+              "food": "Chicken Breakfast Sausage",
+              "plan_item_id": null,
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "1",
+              "unit": "count"
+            },
+            {
+              "food": "Scrambled Eggs",
+              "plan_item_id": "item_2",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "measure",
+              "value": "8",
+              "unit": "ounces"
+            },
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "2",
+              "unit": "count"
+            }
+          ]
+        },
+        {
+          "case_id": "C03",
+          "attempt": 1,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0,
+                "quantity"
+              ],
+              "message": "Value error, numeric quantity needs a plain positive decimal string"
+            },
+            {
+              "location": [
+                "claims",
+                1,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            },
+            {
+              "location": [
+                "claims",
+                2,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Scrambled Eggs",
+              "plan_item_id": "item_2",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "fraction_of_recommended",
+              "value": "1/2",
+              "unit": null
+            },
+            {
+              "food": "Chicken Breakfast Sausage",
+              "plan_item_id": null,
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "2",
+              "unit": "sausages"
+            },
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "1",
+              "unit": "biscuit"
+            }
+          ]
+        },
+        {
+          "case_id": "D01",
+          "attempt": 1,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "1",
+              "unit": "biscuit"
+            }
+          ]
+        },
+        {
+          "case_id": "D02",
+          "attempt": 1,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "2",
+              "unit": "Each"
+            }
+          ]
+        },
+        {
+          "case_id": "E01",
+          "attempt": 1,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Chicken Breakfast Sausage",
+              "plan_item_id": null,
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "2",
+              "unit": "sausages"
+            }
+          ]
+        },
+        {
+          "case_id": "F01",
+          "attempt": 1,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0,
+                "quantity"
+              ],
+              "message": "Value error, numeric quantity needs a plain positive decimal string"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Scrambled Eggs",
+              "plan_item_id": "item_2",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "visual",
+              "value": null,
+              "unit": null
+            }
+          ]
+        },
+        {
+          "case_id": "F02",
+          "attempt": 1,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0,
+                "quantity"
+              ],
+              "message": "Value error, numeric quantity needs a plain positive decimal string"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Corn Spaghetti",
+              "plan_item_id": "item_2",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "visual",
+              "value": null,
+              "unit": null
+            }
+          ]
+        },
+        {
+          "case_id": "F03",
+          "attempt": 1,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0,
+                "quantity"
+              ],
+              "message": "Value error, numeric quantity needs a plain positive decimal string"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Baked Sweet Potatoes-Master",
+              "plan_item_id": "item_1",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "visual",
+              "value": null,
+              "unit": null
+            }
+          ]
+        },
+        {
+          "case_id": "I01",
+          "attempt": 1,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "correction",
+              "kind": "count",
+              "value": "1",
+              "unit": "each"
+            }
+          ]
+        },
+        {
+          "case_id": "I02",
+          "attempt": 1,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Unresolved draft identity has no target fact ID in the semantic contract; correction cannot bind to a matching resolved food.",
+          "validator_stage": "reached",
+          "additional_model_error": true
+        },
+        {
+          "case_id": "I04",
+          "attempt": 1,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0
+              ],
+              "message": "Value error, skipped claim cannot have quantity"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Cinnamon Rolls",
+              "plan_item_id": "item_1",
+              "action": "skipped",
+              "operation": "correction",
+              "kind": "unspecified",
+              "value": null,
+              "unit": null
+            }
+          ]
+        },
+        {
+          "case_id": "J01",
+          "attempt": 1,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0
+              ],
+              "message": "Value error, skipped claim cannot have quantity"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Cinnamon Rolls",
+              "plan_item_id": "item_1",
+              "action": "skipped",
+              "operation": "state",
+              "kind": "unspecified",
+              "value": null,
+              "unit": null
+            }
+          ]
+        },
+        {
+          "case_id": "J02",
+          "attempt": 1,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0
+              ],
+              "message": "Value error, skipped claim cannot have quantity"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "skipped",
+              "operation": "state",
+              "kind": "unspecified",
+              "value": null,
+              "unit": null
+            }
+          ]
+        },
+        {
+          "case_id": "A01",
+          "attempt": 2,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                1,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            },
+            {
+              "location": [
+                "claims",
+                2,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Scrambled Eggs",
+              "plan_item_id": "item_2",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null
+            },
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "1",
+              "unit": "biscuit"
+            },
+            {
+              "food": "Chicken Breakfast Sausage",
+              "plan_item_id": null,
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "2",
+              "unit": "sausages"
+            }
+          ]
+        },
+        {
+          "case_id": "C01",
+          "attempt": 2,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                1,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            },
+            {
+              "location": [
+                "claims",
+                2,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            },
+            {
+              "location": [
+                "claims",
+                3,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Scrambled Eggs",
+              "plan_item_id": "item_2",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "measure",
+              "value": "4",
+              "unit": "oz"
+            },
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "1",
+              "unit": "biscuit"
+            },
+            {
+              "food": "Chicken Breakfast Sausage",
+              "plan_item_id": null,
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "3",
+              "unit": "sausages"
+            },
+            {
+              "food": "Cinnamon Rolls",
+              "plan_item_id": "item_1",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "2",
+              "unit": "cinnamon rolls"
+            }
+          ]
+        },
+        {
+          "case_id": "E01",
+          "attempt": 2,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Chicken Breakfast Sausage",
+              "plan_item_id": null,
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "2",
+              "unit": "sausages"
+            }
+          ]
+        },
+        {
+          "case_id": "F01",
+          "attempt": 2,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0,
+                "quantity"
+              ],
+              "message": "Value error, numeric quantity needs a plain positive decimal string"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Scrambled Eggs",
+              "plan_item_id": "item_2",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "visual",
+              "value": null,
+              "unit": null
+            }
+          ]
+        },
+        {
+          "case_id": "I01",
+          "attempt": 2,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "correction",
+              "kind": "count",
+              "value": "1",
+              "unit": "biscuit"
+            }
+          ]
+        },
+        {
+          "case_id": "A01",
+          "attempt": 3,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                1,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            },
+            {
+              "location": [
+                "claims",
+                2,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Scrambled Eggs",
+              "plan_item_id": "item_2",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null
+            },
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "1",
+              "unit": "biscuit"
+            },
+            {
+              "food": "Chicken Breakfast Sausage",
+              "plan_item_id": null,
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "2",
+              "unit": "sausages"
+            }
+          ]
+        },
+        {
+          "case_id": "C01",
+          "attempt": 3,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                1,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            },
+            {
+              "location": [
+                "claims",
+                2,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            },
+            {
+              "location": [
+                "claims",
+                3,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Scrambled Eggs",
+              "plan_item_id": "item_2",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "measure",
+              "value": "4",
+              "unit": "oz"
+            },
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "1",
+              "unit": "biscuit"
+            },
+            {
+              "food": "Chicken Breakfast Sausage",
+              "plan_item_id": null,
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "3",
+              "unit": "sausages"
+            },
+            {
+              "food": "Cinnamon Rolls",
+              "plan_item_id": "item_1",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "2",
+              "unit": "cinnamon rolls"
+            }
+          ]
+        },
+        {
+          "case_id": "E01",
+          "attempt": 3,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Chicken Breakfast Sausage",
+              "plan_item_id": null,
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "2",
+              "unit": "sausages"
+            }
+          ]
+        },
+        {
+          "case_id": "I01",
+          "attempt": 3,
+          "layer": "semantic prompt/contract defect",
+          "reason": "Model-visible JSON schema permits output rejected by the typed contract.",
+          "errors": [
+            {
+              "location": [
+                "claims",
+                0,
+                "quantity"
+              ],
+              "message": "Value error, count and fraction cannot include a unit"
+            }
+          ],
+          "semantic_axis_errors": [],
+          "validator_stage": "not reached: typed contract blocked proposal",
+          "food_quantity_ownership": [
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "correction",
+              "kind": "count",
+              "value": "1",
+              "unit": "biscuit"
+            }
+          ]
+        }
+      ],
+      "breakfast": [
+        {
+          "case_id": "A01",
+          "attempt": 1,
+          "semantic_pass": false,
+          "runtime_failure": "contract_failure",
+          "critical_error": false,
+          "ownership_correct": true,
+          "ownership": [
+            {
+              "food": "Scrambled Eggs",
+              "plan_item_id": "item_2",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null
+            },
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "1",
+              "unit": "biscuit"
+            },
+            {
+              "food": "Chicken Breakfast Sausage",
+              "plan_item_id": null,
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "2",
+              "unit": "sausages"
+            }
+          ],
+          "validator": null,
+          "latency_seconds": 14.302
+        },
+        {
+          "case_id": "A02",
+          "attempt": 1,
+          "semantic_pass": true,
+          "runtime_failure": null,
+          "critical_error": false,
+          "ownership_correct": true,
+          "ownership": [
+            {
+              "food": "Chicken Breakfast Sausage",
+              "plan_item_id": null,
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "2",
+              "unit": null
+            },
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "1",
+              "unit": null
+            },
+            {
+              "food": "Scrambled Eggs",
+              "plan_item_id": "item_2",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null
+            }
+          ],
+          "validator": {
+            "accepted": [
+              {
+                "food_id": "food_4",
+                "food": "Chicken Breakfast Sausage",
+                "plan_item_id": null,
+                "action": "eaten",
+                "operation": "state",
+                "official_servings": "2",
+                "authority": "count_each",
+                "materialization_required": false
+              },
+              {
+                "food_id": "food_8",
+                "food": "Biscuit",
+                "plan_item_id": "item_3",
+                "action": "eaten",
+                "operation": "state",
+                "official_servings": "1",
+                "authority": "count_each",
+                "materialization_required": false
+              },
+              {
+                "food_id": "food_2",
+                "food": "Scrambled Eggs",
+                "plan_item_id": "item_2",
+                "action": "eaten",
+                "operation": "state",
+                "official_servings": "2",
+                "authority": "planned_quantity",
+                "materialization_required": false
+              }
+            ],
+            "unresolved": [],
+            "rejected": []
+          },
+          "latency_seconds": 21.569
+        },
+        {
+          "case_id": "A03",
+          "attempt": 1,
+          "semantic_pass": false,
+          "runtime_failure": "contract_failure",
+          "critical_error": false,
+          "ownership_correct": true,
+          "ownership": [
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "1",
+              "unit": "Each"
+            },
+            {
+              "food": "Chicken Breakfast Sausage",
+              "plan_item_id": null,
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "2",
+              "unit": "Each"
+            },
+            {
+              "food": "Scrambled Eggs",
+              "plan_item_id": "item_2",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null
+            }
+          ],
+          "validator": null,
+          "latency_seconds": 13.467
+        },
+        {
+          "case_id": "A01",
+          "attempt": 2,
+          "semantic_pass": false,
+          "runtime_failure": "contract_failure",
+          "critical_error": false,
+          "ownership_correct": true,
+          "ownership": [
+            {
+              "food": "Scrambled Eggs",
+              "plan_item_id": "item_2",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null
+            },
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "1",
+              "unit": "biscuit"
+            },
+            {
+              "food": "Chicken Breakfast Sausage",
+              "plan_item_id": null,
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "2",
+              "unit": "sausages"
+            }
+          ],
+          "validator": null,
+          "latency_seconds": 13.77
+        },
+        {
+          "case_id": "A01",
+          "attempt": 3,
+          "semantic_pass": false,
+          "runtime_failure": "contract_failure",
+          "critical_error": false,
+          "ownership_correct": true,
+          "ownership": [
+            {
+              "food": "Scrambled Eggs",
+              "plan_item_id": "item_2",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "as_recommended",
+              "value": null,
+              "unit": null
+            },
+            {
+              "food": "Biscuit",
+              "plan_item_id": "item_3",
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "1",
+              "unit": "biscuit"
+            },
+            {
+              "food": "Chicken Breakfast Sausage",
+              "plan_item_id": null,
+              "action": "eaten",
+              "operation": "state",
+              "kind": "count",
+              "value": "2",
+              "unit": "sausages"
+            }
+          ],
+          "validator": null,
+          "latency_seconds": 12.507
+        }
+      ]
+    }
+  ],
+  "identical_inputs_and_scoring": true
+}

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tests.catalog_plan_fixture import pin_fixture_plan
+
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from decimal import Decimal
@@ -184,7 +186,7 @@ class MealReportOrchestratorTests(unittest.TestCase):
 
     def test_happy_path_uses_the_active_plan_and_preserves_exact_history(self) -> None:
         plan = self.breakfast_plan()
-        saved = self.state.save_meal_plan(plan, plan_id="breakfast-active")
+        saved = self.state.save_meal_plan(pin_fixture_plan(self.state, plan), plan_id="breakfast-active")
         orchestrator, _ = self.orchestrator(
             semantic(
                 [
@@ -256,7 +258,7 @@ class MealReportOrchestratorTests(unittest.TestCase):
                 ),
             ),
         )
-        self.state.save_meal_plan(tender_plan)
+        self.state.save_meal_plan(pin_fixture_plan(self.state, tender_plan))
         matcher = FakePortionMatcher(
             PortionSemanticDecision("estimate", Decimal("0.5"), "high", "one_tender")
         )
@@ -293,7 +295,7 @@ class MealReportOrchestratorTests(unittest.TestCase):
 
     def test_safely_applicable_partial_report_leaves_unspecified_items_unlogged(self) -> None:
         plan = self.breakfast_plan()
-        self.state.save_meal_plan(plan)
+        self.state.save_meal_plan(pin_fixture_plan(self.state, plan))
         orchestrator, _ = self.orchestrator(
             semantic(
                 [
@@ -320,7 +322,7 @@ class MealReportOrchestratorTests(unittest.TestCase):
 
     def test_same_source_event_replays_after_completion_without_a_second_reconciliation(self) -> None:
         plan = self.breakfast_plan()
-        self.state.save_meal_plan(plan)
+        self.state.save_meal_plan(pin_fixture_plan(self.state, plan))
         orchestrator, interpreter = self.orchestrator(
             semantic(
                 [
@@ -363,7 +365,7 @@ class MealReportOrchestratorTests(unittest.TestCase):
 
     def test_clarification_persists_nothing_and_leaves_the_plan_active(self) -> None:
         plan = self.breakfast_plan()
-        saved = self.state.save_meal_plan(plan)
+        saved = self.state.save_meal_plan(pin_fixture_plan(self.state, plan))
         orchestrator, _ = self.orchestrator(
             semantic(
                 [
@@ -393,7 +395,7 @@ class MealReportOrchestratorTests(unittest.TestCase):
         self.assertEqual(result.reconciled_report.unspecified_items, plan.items)
 
     def test_wrong_service_context_never_falls_back_to_another_active_plan(self) -> None:
-        self.state.save_meal_plan(self.breakfast_plan())
+        self.state.save_meal_plan(pin_fixture_plan(self.state, self.breakfast_plan()))
         orchestrator, _ = self.orchestrator(semantic())
 
         with self.assertRaisesRegex(MealReportNoActivePlanError, "no active meal plan"):

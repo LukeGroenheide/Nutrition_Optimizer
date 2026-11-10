@@ -6,9 +6,6 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
-*.egg-info/
-build/
-dist/
 .coverage
 coverage.xml
 htmlcov/
@@ -17,7 +14,6 @@ htmlcov/
 .env
 .env.*
 !.env.example
-.envrc
 
 # Editors and operating systems
 .idea/
@@ -34,17 +30,10 @@ data/state/
 *.db
 *.sqlite
 *.sqlite3
-*.db-*
-*.sqlite-*
-*.sqlite3-*
 *.log
-*.pid
-*.sock
-*.bak
-*.backup
-*.tmp
-*.jsonl
-benchmarks/results/
 
 # Local Git metadata used only when the host provides a read-only .git mount
 .gitrepo/
+
+# Private disposable interactive runs and profiles
+.field-lab/

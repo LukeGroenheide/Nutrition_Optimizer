@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tests.catalog_plan_fixture import pin_fixture_plan
+
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from decimal import Decimal
@@ -222,7 +224,7 @@ class MealReportConversationTests(unittest.TestCase):
         )
 
     def _save_plan(self) -> PersistedMealPlan:
-        return self.state.save_meal_plan(self.plan)
+        return self.state.save_meal_plan(pin_fixture_plan(self.state, self.plan))
 
     def _process(
         self,
@@ -450,8 +452,8 @@ class MealReportConversationTests(unittest.TestCase):
         self._process(conversation, resolver, "some potato and some pork", "both-1")
         answer = self._process(conversation, resolver, "I had both amounts you recommended", "both-2")
         self.assertEqual(answer.outcome, "clarification_required")
-        self.assertIn("Anything else", answer.message)
-        self.assertNotIn("How much", answer.message)
+        self.assertNotIn("Anything else", answer.message)
+        self.assertIn("recommended amount", answer.message)
 
     def test_half_of_it_and_same_amount_use_only_plan_or_draft_quantities(self) -> None:
         self._save_plan()
@@ -582,7 +584,7 @@ class MealReportConversationTests(unittest.TestCase):
         first = self._process(conversation, resolver, "I had all of the sweet potato", "replace-draft-1")
         assert first.draft is not None
 
-        replacement = self.state.save_meal_plan(self.plan)
+        replacement = self.state.save_meal_plan(pin_fixture_plan(self.state, self.plan))
         self.assertNotEqual(replacement.plan_id, first.persisted_plan.plan_id)
         result = self._process(conversation, resolver, "I had the chicken too", "replace-draft-2")
 

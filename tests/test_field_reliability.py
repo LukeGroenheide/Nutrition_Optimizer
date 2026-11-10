@@ -1,5 +1,7 @@
 """Field-use coverage for personal foods, presentation, and eligibility."""
 
+from tests.catalog_plan_fixture import pin_fixture_plan
+
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -49,32 +51,15 @@ class FieldReliabilityTests(unittest.TestCase):
         self.assertEqual(recommendation.items[0].official_servings, Decimal("2"))
         return render_meal_recommendation(recommendation, RecommendedPortionRenderer()).meal_plan
 
-    def test_potato_and_rice_visuals_keep_exact_weight_and_safe_fallback(self):
-        renderer = RecommendedPortionRenderer()
-        potato = renderer.render(RecommendedPortionRenderRequest(
-            "Roasted Red Potatoes", Serving(Decimal("6"), "Ounce", "6 Ounce"), Decimal("1"),
-        ))
-        self.assertEqual(potato.natural_quantity_text, "about 2 fist-sized portions")
-        self.assertEqual(potato.physical_quantity.amount, Decimal("6"))
-        self.assertEqual(potato.semantic_descriptor_disposition, "deterministic_visual")
-        rice = renderer.render(RecommendedPortionRenderRequest(
-            "Steamed Rice", Serving(Decimal("4"), "Ounce", "4 Ounce"), Decimal("1"),
-        ))
-        self.assertEqual(rice.natural_quantity_text, "about 1 scoop-sized portion")
-        green_beans = renderer.render(RecommendedPortionRenderRequest(
-            "Garlic Green Beans", Serving(Decimal("4"), "Ounce", "4 Ounce"), Decimal("1"),
-        ))
-        self.assertEqual(green_beans.natural_quantity_text, "about 1 fist-sized portion")
-        unsupported = renderer.render(RecommendedPortionRenderRequest(
-            "Mystery Casserole", Serving(Decimal("6"), "Ounce", "6 Ounce"), Decimal("1"),
-        ))
-        self.assertEqual(unsupported.natural_quantity_text, "about 6 oz of mystery casserole")
-        for name in ("Cream of Potato Soup", "Mashed Potatoes", "Roasted Vegetable Quinoa Salad"):
+    def test_no_food_shape_is_inferred_without_model(self):
+        renderer=RecommendedPortionRenderer()
+        for name in ("Roasted Red Potatoes", "Steamed Rice", "Cream of Potato Soup", "Mystery Casserole"):
             with self.subTest(name=name):
-                result = renderer.render(RecommendedPortionRenderRequest(
-                    name, Serving(Decimal("6"), "Ounce", "6 Ounce"), Decimal("1"),
-                ))
-                self.assertNotIn("fist-sized", result.natural_quantity_text)
+                request=RecommendedPortionRenderRequest(name,Serving(Decimal("6"),"Ounce","6 Ounce"),Decimal("1"))
+                result=renderer.render(request)
+                self.assertEqual(result.natural_quantity_text,"about 1 menu serving (visual estimate unavailable)")
+                self.assertEqual(result.physical_quantity,request.physical_quantity)
+                self.assertIn("6 oz",result.canonical_quantity_text)
 
     def test_biscuit_estimate_is_separate_persistable_and_counted(self):
         parent = self.catalog.list_current_meal_occurrences(DAY, meal=1)[0]
@@ -90,13 +75,13 @@ class FieldReliabilityTests(unittest.TestCase):
                           nutrients.carbohydrates_g, nutrients.fat_g, nutrients.dietary_fiber_g),
                          (Decimal("200"), Decimal("5"), Decimal("24"), Decimal("10"), Decimal("1")))
         self.assertEqual(biscuit.natural_quantity_text, "2 biscuits")
-        self.assertEqual(biscuit.presentation_binding.kind, PresentationKind.EXACT_AUTHORITATIVE)
+        self.assertEqual(biscuit.presentation_binding.kind, PresentationKind.AUTHORITATIVE_COUNT)
         self.assertIn("2 biscuits", format_meal_message(plan))
         self.assertNotIn("personal nutrition estimate", format_meal_message(plan))
         self.assertEqual(self.catalog.list_current_meal_occurrences(DAY, meal=1)[0].nutrition_record, original)
         self.assertEqual(self.catalog.ensure_personal_biscuit_occurrence(parent).occurrence_id,
                          biscuit.food.occurrence.occurrence_id)
-        saved = self.state.save_meal_plan(plan)
+        saved = self.state.save_meal_plan(pin_fixture_plan(self.state, plan))
         self.assertEqual(self.state.load_meal_plan(saved.plan_id).plan.items[0].record, biscuit.record)
 
     def test_biscuit_reports_use_planned_counts(self):
@@ -121,7 +106,7 @@ class FieldReliabilityTests(unittest.TestCase):
         )
         self.assertEqual(len(skipped_report.skipped_items), 1)
         self.assertEqual(skipped_report.eaten_items, ())
-        persisted = self.state.save_meal_plan(plan)
+        persisted = self.state.save_meal_plan(pin_fixture_plan(self.state, plan))
         one = reconciler.reconcile_semantic(plan, semantic(planned=[cases[0][1]]), cases[0][0])
         self.state.apply_reconciled_meal_report(persisted, one, source_event_id="one-biscuit")
         self.assertEqual(self.state.get_daily_intake(DAY)[0].official_servings, Decimal("1"))
@@ -158,8 +143,10 @@ class FieldReliabilityTests(unittest.TestCase):
                 self.foods = foods
             def list_current_meal_occurrences(self, service_date, meal=None):
                 return self.foods
-        for unwanted, normal in (("Vegan Scrambled Eggs", "Scrambled Eggs"),
-                                 ("Vegan Sausage Patties", "Pork Sausage Patties")):
+        for unwanted, normal in (("Vegan Sausage Patties", "Pork Sausage Patties"),
+                                 ("Vegan Scrambled Eggs", "Scrambled Eggs"),
+                                 ("JUST Egg", "Scrambled Eggs"),
+                                 ("Plant-Based Egg Substitute", "Scrambled Eggs")):
             with self.subTest(unwanted=unwanted):
                 foods = (occurrence(1, record(unwanted), meal="lunch"),
                          occurrence(2, record(normal), meal="lunch"))
@@ -167,6 +154,11 @@ class FieldReliabilityTests(unittest.TestCase):
                     date(2026, 8, 25), "lunch", targets(), DailyLedger(),
                 )
                 self.assertEqual([item.record.name for item in result.items], [normal])
+        for allowed in ("Scrambled Eggs", "Scrambled Eggs with Vegan Cheese", "Vegan Cheese Eggs"):
+            with self.subTest(allowed=allowed):
+                result = LocalMealOptimizer(Menu((occurrence(1, record(allowed), meal="lunch"),))).optimize_meal(
+                    date(2026, 8, 25), "lunch", targets(), DailyLedger())
+                self.assertEqual([item.record.name for item in result.items], [allowed])
 
 
 if __name__ == "__main__":

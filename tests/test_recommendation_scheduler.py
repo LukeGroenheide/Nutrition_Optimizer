@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from nutrition_optimizer.recommendation_delivery import RecommendationNotAcceptedError
+
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -91,7 +93,7 @@ class FakeSender:
         self.calls.append((chat_guid, message, temp_guid))
         if self.failures:
             self.failures -= 1
-            raise RuntimeError("known test send failure")
+            raise RecommendationNotAcceptedError("fake provider certifies nonacceptance")
         return object()
 
 
@@ -436,6 +438,8 @@ class RecommendationSchedulerTests(unittest.TestCase):
         self.assertEqual(sender.calls, [])
         self.assertIsNone(self.state.load_scheduled_recommendation_dispatch(MONDAY, 1))
 
+    # Retained legacy-state/transport regression; new meal-resolution policy is tested separately.
+    @patch('nutrition_optimizer.earlier_meals.require_resolved',new=lambda *args: None)
     def test_sunday_omits_breakfast_and_dispatches_brunch_then_dinner(self) -> None:
         self.sync(SUNDAY, 2, 3)
         sender = FakeSender()
@@ -461,6 +465,8 @@ class RecommendationSchedulerTests(unittest.TestCase):
         )
         self.assertEqual({plan.meal_slot for plan in reportable}, {"brunch", "dinner"})
 
+    # Retained legacy-state/transport regression; new meal-resolution policy is tested separately.
+    @patch('nutrition_optimizer.earlier_meals.require_resolved',new=lambda *args: None)
     def test_saturday_explicit_meal_windows_allow_all_three_configured_opportunities(self) -> None:
         self.sync(SATURDAY, 1, 2, 3)
         sender = FakeSender()
@@ -474,6 +480,8 @@ class RecommendationSchedulerTests(unittest.TestCase):
         self.assertEqual(self.result_for(dinner, 3).outcome, "dispatched")
         self.assertEqual(len(sender.calls), 3)
 
+    # Retained legacy-state/transport regression; new meal-resolution policy is tested separately.
+    @patch('nutrition_optimizer.earlier_meals.require_resolved',new=lambda *args: None)
     def test_later_scheduled_delivery_keeps_earlier_slot_reportable(self) -> None:
         self.sync(MONDAY, 1, 2)
         sender = FakeSender()
@@ -508,6 +516,8 @@ class RecommendationSchedulerTests(unittest.TestCase):
         with self.assertRaises(AmbiguousMealPlanContextError):
             resolver.resolve("ambiguous-breakfast-or-lunch-report")
 
+    # Retained legacy-state/transport regression; new meal-resolution policy is tested separately.
+    @patch('nutrition_optimizer.earlier_meals.require_resolved',new=lambda *args: None)
     def test_breakfast_lunch_and_dinner_remain_independently_reportable(self) -> None:
         self.sync(MONDAY, 1, 2, 3)
         sender = FakeSender()
@@ -526,6 +536,8 @@ class RecommendationSchedulerTests(unittest.TestCase):
         )
         self.assertTrue(all(plan.status == "active" for plan in reportable))
 
+    # Retained legacy-state/transport regression; new meal-resolution policy is tested separately.
+    @patch('nutrition_optimizer.earlier_meals.require_resolved',new=lambda *args: None)
     def test_lunch_delivery_does_not_mutate_an_open_breakfast_draft(self) -> None:
         self.sync(MONDAY, 1, 2)
         sender = FakeSender()
@@ -597,6 +609,8 @@ class RecommendationSchedulerTests(unittest.TestCase):
         self.assertEqual(dinner_status.dispatch_status, "delivered")
         self.assertEqual(dinner_status.active_plan_id, dinner_plan_id)
 
+    # Retained legacy-state/transport regression; new meal-resolution policy is tested separately.
+    @patch('nutrition_optimizer.earlier_meals.require_resolved',new=lambda *args: None)
     def test_failed_later_scheduled_delivery_keeps_earlier_delivered_plan_reportable(self) -> None:
         self.sync(MONDAY, 1, 2)
         breakfast_sender = FakeSender()
@@ -623,6 +637,8 @@ class RecommendationSchedulerTests(unittest.TestCase):
         self.assertEqual(breakfast_plan.status, "active")
         self.assertEqual(resolver.resolve("lunch-delivery-failed-report").plan_id, breakfast_plan_id)
 
+    # Retained legacy-state/transport regression; new meal-resolution policy is tested separately.
+    @patch('nutrition_optimizer.earlier_meals.require_resolved',new=lambda *args: None)
     def test_unknown_later_delivery_keeps_earlier_delivered_plan_reportable(self) -> None:
         self.sync(MONDAY, 1, 2)
         breakfast_sender = FakeSender()

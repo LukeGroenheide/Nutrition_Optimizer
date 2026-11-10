@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tests.catalog_plan_fixture import pin_fixture_plan
+
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
@@ -226,7 +228,7 @@ class PlannedMealReportAttestationTests(unittest.TestCase):
 
     def test_serving_line_equivalence_cannot_attest_to_plan_quantity(self) -> None:
         state = DurableMealState(self.catalog)
-        state.save_meal_plan(self.plan, plan_id="attestation-plan")
+        state.save_meal_plan(pin_fixture_plan(state, self.plan), plan_id="attestation-plan")
         persisted = state.load_meal_plan("attestation-plan")
         assert persisted is not None
         salad = persisted.plan.items[2]
@@ -401,7 +403,7 @@ class PlannedMealReportAttestationTests(unittest.TestCase):
             NaturalPortionInterpreter(),
         )
         state = DurableMealState(self.catalog)
-        saved = state.save_meal_plan(self.plan, plan_id="mixed-attestation-plan")
+        saved = state.save_meal_plan(pin_fixture_plan(state, self.plan), plan_id="mixed-attestation-plan")
         result = MealReportOrchestrator(self.catalog, reconciler).process(
             DAY1,
             "Dinner",

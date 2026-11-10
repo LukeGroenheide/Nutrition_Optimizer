@@ -1,0 +1,37 @@
+{
+  "verified_at": "2026-10-05T19:04:02.767348+00:00",
+  "offline_tests": {
+    "command": ".venv/bin/python -m unittest discover -s tests",
+    "tests": 811,
+    "passed": true,
+    "duration_seconds": 35.415,
+    "new_phase3c_tests": 12
+  },
+  "compile_checks_passed": true,
+  "git_diff_check_passed": true,
+  "source_changes": [
+    "src/nutrition_optimizer/meal_report_semantic_world.py",
+    "src/nutrition_optimizer/meal_report_draft_adapter.py",
+    "src/nutrition_optimizer/meal_report_whole_message.py",
+    "src/nutrition_optimizer/meal_report_world.py",
+    "src/nutrition_optimizer/meal_report_validation.py"
+  ],
+  "production_source_and_configuration_hashes_unchanged": true,
+  "phase3b_json_hashes_unchanged": true,
+  "corpus_file_sha256": "7abe0be8bd7e9e2e07745bb8f20a3c8b3cf2b5d77537a7c0b103958d32d0e7e0",
+  "identical_prompt_schema_sources_worlds": true,
+  "cross_world_blocks": 83,
+  "production_isolation": {
+    "live_handler_changed": false,
+    "legacy_reconciler_authority_changed": false,
+    "intake_writes": false,
+    "draft_writes": false,
+    "messages_sent": false,
+    "shake_behavior_triggered": false,
+    "deployment": false,
+    "schema_migration": false,
+    "production_model_configuration_changed": false
+  },
+  "benchmark_state": "temporary synthetic SQLite; query_only=ON; total_changes checked per attempt",
+  "usage_and_cost_available": false
+}

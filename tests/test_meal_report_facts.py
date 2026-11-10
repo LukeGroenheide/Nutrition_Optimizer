@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tests.catalog_plan_fixture import pin_fixture_plan
+
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from decimal import Decimal
@@ -204,7 +206,7 @@ class GranularMealReportFactTests(unittest.TestCase):
 
     def _open_breakfast(self):
         breakfast = self.state.save_meal_plan(
-            self._breakfast(), meal_slot="breakfast", plan_id="breakfast-plan"
+            pin_fixture_plan(self.state, self._breakfast()), meal_slot="breakfast", plan_id="breakfast-plan"
         )
         text = "for breakfast I ate all of the eggs"
         self.interpreter.routes[text] = route("breakfast")
@@ -214,7 +216,7 @@ class GranularMealReportFactTests(unittest.TestCase):
 
     def _open_field_lunch(self, *, guid: str = "lunch-start"):
         lunch = self.state.save_meal_plan(
-            self._lunch(), meal_slot="lunch", plan_id="lunch-plan"
+            pin_fixture_plan(self.state, self._lunch()), meal_slot="lunch", plan_id="lunch-plan"
         )
         text = "for lunch I ate 1 scoop of spaghetti, a sub, and 2 meatballs"
         self.interpreter.routes[text] = route("lunch")
@@ -315,10 +317,10 @@ class GranularMealReportFactTests(unittest.TestCase):
 
     def test_duplicate_pre_route_ambiguity_replays_original_slot_set(self) -> None:
         self.state.save_meal_plan(
-            self._breakfast(), meal_slot="breakfast", plan_id="ambiguity-breakfast"
+            pin_fixture_plan(self.state, self._breakfast()), meal_slot="breakfast", plan_id="ambiguity-breakfast"
         )
         self.state.save_meal_plan(
-            self._lunch(), meal_slot="lunch", plan_id="ambiguity-lunch"
+            pin_fixture_plan(self.state, self._lunch()), meal_slot="lunch", plan_id="ambiguity-lunch"
         )
         text = "I ate chicken"
         self.interpreter.routes[text] = route(None)
@@ -340,7 +342,7 @@ class GranularMealReportFactTests(unittest.TestCase):
         self.assertIsNone(event.plan_id)
 
         self.state.save_meal_plan(
-            self._lunch(), meal_slot="dinner", plan_id="ambiguity-dinner"
+            pin_fixture_plan(self.state, self._lunch()), meal_slot="dinner", plan_id="ambiguity-dinner"
         )
         del self.interpreter.routes[text]
         self.assertTrue(handler.handle(IncomingMessage("ambiguous-guid", text, None, CHAT, False)))
@@ -350,10 +352,10 @@ class GranularMealReportFactTests(unittest.TestCase):
 
     def test_duplicate_pre_route_unavailable_slot_replays_after_delivery(self) -> None:
         self.state.save_meal_plan(
-            self._breakfast(), meal_slot="breakfast", plan_id="unavailable-breakfast"
+            pin_fixture_plan(self.state, self._breakfast()), meal_slot="breakfast", plan_id="unavailable-breakfast"
         )
         self.state.save_meal_plan(
-            self._lunch(), meal_slot="lunch", plan_id="unavailable-lunch"
+            pin_fixture_plan(self.state, self._lunch()), meal_slot="lunch", plan_id="unavailable-lunch"
         )
         text = "For dinner I ate chicken"
         self.interpreter.routes[text] = route("dinner")
@@ -374,7 +376,7 @@ class GranularMealReportFactTests(unittest.TestCase):
         self.assertIsNone(event.plan_id)
 
         self.state.save_meal_plan(
-            self._lunch(), meal_slot="dinner", plan_id="now-available-dinner"
+            pin_fixture_plan(self.state, self._lunch()), meal_slot="dinner", plan_id="now-available-dinner"
         )
         del self.interpreter.routes[text]
         self.assertTrue(handler.handle(IncomingMessage("unavailable-guid", text, None, CHAT, False)))
@@ -401,7 +403,7 @@ class GranularMealReportFactTests(unittest.TestCase):
         self.assertIsNone(event.plan_id)
 
         self.state.save_meal_plan(
-            self._breakfast(), meal_slot="breakfast", plan_id="later-breakfast"
+            pin_fixture_plan(self.state, self._breakfast()), meal_slot="breakfast", plan_id="later-breakfast"
         )
         del self.interpreter.routes[text]
         self.assertTrue(handler.handle(IncomingMessage("no-context-guid", text, None, CHAT, False)))
@@ -524,7 +526,7 @@ class GranularMealReportFactTests(unittest.TestCase):
         _, old_draft = self._open_breakfast()
         assert old_draft is not None
         replacement = self.state.save_meal_plan(
-            self._breakfast(), meal_slot="breakfast", plan_id="breakfast-v2"
+            pin_fixture_plan(self.state, self._breakfast()), meal_slot="breakfast", plan_id="breakfast-v2"
         )
         text = "for breakfast I ate all of the eggs"
         self.interpreter.routes[text] = route("breakfast")
@@ -538,7 +540,7 @@ class GranularMealReportFactTests(unittest.TestCase):
         before_midnight = datetime(2026, 9, 15, 3, 59, 59, tzinfo=timezone.utc)
         at_midnight = datetime(2026, 9, 15, 4, 0, 0, tzinfo=timezone.utc)
         persisted = self.state.save_scheduled_meal_plan(
-            self._breakfast(),
+            pin_fixture_plan(self.state, self._breakfast()),
             meal_slot="breakfast",
             plan_id="rollover-breakfast",
             delivery_token="rollover-delivery",
@@ -618,7 +620,7 @@ class GranularMealReportFactTests(unittest.TestCase):
         before_midnight = datetime(2026, 9, 15, 3, 59, 50, tzinfo=timezone.utc)
         after_midnight = datetime(2026, 9, 15, 4, 0, 5, tzinfo=timezone.utc)
         persisted = self.state.save_scheduled_meal_plan(
-            self._breakfast(),
+            pin_fixture_plan(self.state, self._breakfast()),
             meal_slot="breakfast",
             plan_id="commit-race-breakfast",
             delivery_token="commit-race-delivery",

@@ -1,0 +1,43 @@
+{
+  "observed_at": "2026-10-05",
+  "installed_openclaw_version": "2026.9.6 (eb377ac)",
+  "task": "llm-task",
+  "execution": "isolated-agent-runtime",
+  "isolation": {
+    "literal_zero_model_callable_tools": true,
+    "fresh_prompt_only_completion": true,
+    "calling_agent_transcript_reused": false,
+    "channel_delivery": false,
+    "lifecycle_hooks": false,
+    "unsupported_runtime_fails_closed": true
+  },
+  "plugin_defaults": {
+    "provider": "openai",
+    "model": "gpt-5.6-luna",
+    "maxTokens": 256,
+    "timeoutMs": 30000
+  },
+  "host_authorization": {
+    "allowModelOverride": true,
+    "allowedCompletionModels": [
+      "openai/gpt-5.6-luna",
+      "openai/gpt-6-luna",
+      "openai/gpt-6-sol"
+    ]
+  },
+  "gpt_6_luna_installed_supported_reasoning_efforts": [
+    "none", "low", "medium", "high", "xhigh", "max"
+  ],
+  "benchmark_selectors": ["openai/gpt-5.6-luna", "openai/gpt-6-luna"],
+  "benchmark_thinking": "high",
+  "usage_fields_exposed_by_task_result": [],
+  "production_configuration_changed": false,
+  "evidence": [
+    "Installed openclaw package.json and --version",
+    "Installed dist/extensions/llm-task/index.js",
+    "Installed docs/tools/llm-task.md",
+    "Read-only selected non-secret llm-task fields from openclaw.json",
+    "Installed dist/thinking-policy-WM6JmYSi.mjs"
+  ],
+  "note": "Configured authorization and installed support are distinct from successful live inference. Actual returned provider/model is verified per successful attempt in run evidence. GPT-6 Sol was not benchmarked. Plugin maxTokens is best-effort; output-token usage is not observable."
+}

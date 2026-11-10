@@ -8,6 +8,10 @@ existing nutrition ledger from those exact snapshots.
 
 from __future__ import annotations
 
+import json
+
+from collections.abc import Callable
+
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
@@ -15,6 +19,7 @@ import sqlite3
 from typing import Literal
 from uuid import uuid4
 
+from .missing_catalog import HistoricalRecipeOffer, load_offered_food, offered_food, choice_matches_food
 from .presentation_binding import PresentationBinding
 from .application_clock import NutritionApplicationClock
 from .fdmealplanner.catalog import (
@@ -23,6 +28,8 @@ from .fdmealplanner.catalog import (
     OfficialNutritionCatalog,
 )
 from .food_resolution import ResolvedFood
+from .meal_identity import canonical_meal_id
+from .recommendation_recovery import ScheduledRecommendationRecovery, recovery_instant_microseconds
 from .meal_identity import (
     MealSlot,
     legacy_meal_slot,
@@ -165,6 +172,10 @@ class MealReportCommitTimeRejection(MealReportApplicationError):
 
 class MealRecommendationReplacementConflictError(MealReportApplicationError):
     """Raised when a replacement no longer owns its exact active plan context."""
+
+
+class RecommendationDeliveryOwnershipError(MealRecommendationReplacementConflictError):
+    """An unresolved delivery owns this date/product slot."""
 
 
 class MealRecommendationReplacementDraftConflictError(
@@ -452,8 +463,15 @@ class DraftClarification:
     plan_item_id: str | None = None
     food_text: str | None = None
     quantity_text: str | None = None
+    fact_key: str | None = None
+    dimension: Literal["identity", "quantity"] | None = None
+    candidate_keys: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
+        if (self.fact_key is None) != (self.dimension is None) or (self.dimension is not None and self.dimension not in {"identity", "quantity"}):
+            raise ValueError("clarification needs a stable fact and dimension")
+        if len(set(self.candidate_keys)) != len(self.candidate_keys):
+            raise ValueError("duplicate clarification candidate")
         _text(self.reason, "reason")
         if self.plan_item_id is not None:
             _text(self.plan_item_id, "plan_item_id")
@@ -477,6 +495,7 @@ class DraftPlannedItem:
     unresolved_reason: str | None = None
     last_source_event_id: str | None = None
     fact_revision: int = 0
+    quantity_evidence_json: str | None = None
 
     def __post_init__(self) -> None:
         _text(self.plan_item_id, "plan_item_id")
@@ -544,6 +563,8 @@ class DraftUnplannedItem:
     quantity_unresolved_reason: str | None = None
     last_source_event_id: str | None = None
     fact_revision: int = 0
+    historical_offer: HistoricalRecipeOffer | None = None
+    quantity_evidence_json: str | None = None
 
     def __post_init__(self) -> None:
         _text(self.food_text, "food_text")
@@ -614,6 +635,7 @@ class MealReportDraft:
     updated_at: datetime
     completed_at: datetime | None = None
     cancelled_at: datetime | None = None
+    report_scope: Literal["complete", "partial", "unknown"] = "unknown"
 
     def __post_init__(self) -> None:
         _text(self.draft_id, "draft_id")
@@ -650,6 +672,18 @@ class MealReportDraft:
     @property
     def plan_id(self) -> str:
         return self.persisted_plan.plan_id
+
+
+@dataclass(frozen=True, slots=True)
+class MealReportStateGuard:
+    """Frozen pilot authority, checked again under the existing write lock."""
+
+    persisted_plan: PersistedMealPlan
+    chat_guid: str
+    draft: MealReportDraft | None
+    application_clock: NutritionApplicationClock | None = None
+    service_calendar: PhelpsServiceCalendar | None = None
+    conversation_check: Callable[[], None] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -753,6 +787,7 @@ class AcceptedIntakeEntry:
     quantity_source: IntakeOrigin
     original_reference_text: str | None
     original_quantity_text: str | None
+    quantity_evidence_json: str | None = None
 
     def __post_init__(self) -> None:
         _text(self.intake_id, "intake_id")
@@ -784,6 +819,16 @@ class AcceptedIntakeEntry:
             _text(self.original_reference_text, "original_reference_text")
         if self.original_quantity_text is not None:
             _text(self.original_quantity_text, "original_quantity_text")
+
+    @property
+    def exact_official_servings(self):
+        from fractions import Fraction
+        if self.quantity_evidence_json:
+            proof=json.loads(self.quantity_evidence_json)
+            if proof['version']==2:
+                from .exact_quantity import read_ratio
+                return read_ratio(proof['exact_official_servings'])
+        return Fraction(self.official_servings)
 
     def as_ledger_entry(self) -> IntakeEntry:
         """Adapt this exact stored snapshot to existing deterministic arithmetic."""
@@ -819,19 +864,161 @@ class AppliedMealReport:
 class DurableMealState:
     """Own deterministic application state in the catalog's migrated SQLite file."""
 
-    def __init__(self, catalog: OfficialNutritionCatalog) -> None:
+    def __init__(self, catalog: OfficialNutritionCatalog, *, clock: NutritionApplicationClock | None = None) -> None:
         if not isinstance(catalog, OfficialNutritionCatalog):
             raise TypeError("catalog must be an OfficialNutritionCatalog")
+        if clock is not None and not isinstance(clock, NutritionApplicationClock):
+            raise TypeError("clock must be a NutritionApplicationClock")
         self._catalog = catalog
+        self._timestamp_clock = clock
+        # Execution-local proof of a successful claim, never restart authority.
+        # Losing/crashed senders cannot release or acknowledge somebody else's work.
+        self._delivery_claims: set[tuple[str, str, str]] = set()
+
+    def _now(self) -> datetime:
+        return self._timestamp_clock.now().astimezone(timezone.utc) if self._timestamp_clock else _utc_now()
 
     @staticmethod
+    def _delivery_table(dispatch):
+        if isinstance(dispatch, ScheduledRecommendationDispatch):
+            return 'scheduled_recommendation_dispatches', 'plan_id'
+        if isinstance(dispatch, ImmediateMealRequestDispatch):
+            return 'immediate_meal_request_dispatches', 'plan_id'
+        if isinstance(dispatch, MealRecommendationReplacementDispatch):
+            return 'meal_recommendation_replacements', 'replacement_plan_id'
+        raise TypeError('recommendation dispatch required')
+
+    def _slot_has_sending(self, connection, service_date, meal_slot):
+        """Include historical/inconsistent owners; active-only lookup is unsafe."""
+        return connection.execute('''
+            SELECT 1 FROM meal_plans p JOIN (
+                SELECT plan_id FROM scheduled_recommendation_dispatches WHERE status='sending'
+                UNION ALL
+                SELECT plan_id FROM immediate_meal_request_dispatches WHERE status='sending'
+                UNION ALL
+                SELECT replacement_plan_id FROM meal_recommendation_replacements WHERE status='sending'
+            ) d ON d.plan_id=p.plan_id WHERE p.service_date=? AND p.meal_slot=? LIMIT 1
+            ''', (service_date.isoformat(), meal_slot)).fetchone() is not None
+
+    def _require_slot_unowned(self, connection, service_date, meal_slot):
+        """Caller holds the SQLite write lock through its authority mutation."""
+        if self._slot_has_sending(connection, service_date, meal_slot):
+            raise RecommendationDeliveryOwnershipError('recommendation delivery owns this meal slot')
+
+    def _claim_delivery(self, dispatch, timestamp, eligibility_check=None):
+        """One claim policy for all three existing durable dispatch adapters."""
+        if dispatch.status != 'pending_delivery':
+            return False
+        table, plan_column = self._delivery_table(dispatch)
+        supplied = dispatch.persisted_plan
+        service_date, slot = supplied.plan.service_date, supplied.meal_slot
+        connection = self._connection()
+        try:
+            with connection:
+                connection.execute('BEGIN IMMEDIATE')
+                plan = connection.execute('SELECT * FROM meal_plans WHERE plan_id=?',
+                    (dispatch.plan_id,)).fetchone()
+                row = connection.execute(f'SELECT * FROM {table} WHERE {plan_column}=?',
+                    (dispatch.plan_id,)).fetchone()
+                valid = (plan is not None and row is not None and plan['status'] == 'active'
+                    and plan['service_date'] == service_date.isoformat() and plan['meal_slot'] == slot
+                    and plan['meal_context'] == meal_context_key(supplied.plan.meal)
+                    and row['status'] == 'pending_delivery' and row['delivery_token'] == dispatch.delivery_token)
+                if valid and isinstance(dispatch, ScheduledRecommendationDispatch):
+                    valid = (row['service_date'] == dispatch.service_date.isoformat()
+                        and row['meal_slot'] == dispatch.meal_slot and row['meal_context'] == dispatch.meal_context)
+                elif valid:
+                    valid = row['source_event_id'] == dispatch.source_event_id and row['chat_guid'] == dispatch.chat_guid
+                if not valid or self._slot_has_sending(connection, service_date, slot):
+                    return False
+                if self.load_meal_plan(dispatch.plan_id).plan != supplied.plan:
+                    return False
+                if eligibility_check is not None and not eligibility_check():
+                    return False
+                claimed = connection.execute(f'''UPDATE {table}
+                    SET status='sending', delivery_started_at=?
+                    WHERE {plan_column}=? AND delivery_token=? AND status='pending_delivery' ''',
+                    (_timestamp_text(timestamp), dispatch.plan_id, dispatch.delivery_token))
+                if claimed.rowcount != 1:
+                    return False
+        except sqlite3.Error as exc:
+            raise MealReportApplicationError('unable to claim recommendation delivery') from exc
+        self._delivery_claims.add((table, dispatch.plan_id, dispatch.delivery_token))
+        return True
+
+    def _require_delivery_claim(self, dispatch):
+        table, _ = self._delivery_table(dispatch)
+        if (table, dispatch.plan_id, dispatch.delivery_token) not in self._delivery_claims:
+            raise RecommendationDeliveryOwnershipError('only the successful claimant may resolve delivery')
+
+    def _forget_delivery_claim(self, dispatch):
+        table, _ = self._delivery_table(dispatch)
+        self._delivery_claims.discard((table, dispatch.plan_id, dispatch.delivery_token))
+
+    def _supersede_active_plan(self, connection, plan_id, timestamp, *, recovery_status='superseded'):
+        """Change plan authority and suppress known-pending delivery under one lock."""
+        plan = connection.execute('SELECT service_date,meal_slot FROM meal_plans WHERE plan_id=?',
+            (plan_id,)).fetchone()
+        if plan is None:
+            return 0
+        service_date = date.fromisoformat(plan['service_date'])
+        self._require_slot_unowned(connection, service_date, plan['meal_slot'])
+        changed = connection.execute("UPDATE meal_plans SET status='superseded' WHERE plan_id=? AND status='active'",
+            (plan_id,)).rowcount
+        connection.execute("""UPDATE scheduled_recommendation_dispatches SET status='expired', expired_at=?
+            WHERE plan_id=? AND status='pending_delivery'""", (_timestamp_text(timestamp), plan_id))
+        reason = 'plan_superseded' if recovery_status == 'superseded' else 'delivery_eligibility_expired'
+        connection.execute("""UPDATE scheduled_recommendation_recoveries SET status=?,reason=?
+            WHERE service_date=? AND meal_slot=? AND status IN ('pending','prepared')""",
+            (recovery_status, reason, plan['service_date'], plan['meal_slot']))
+        return changed
+
+    @property
+    def catalog(self) -> OfficialNutritionCatalog:
+        """The execution-scoped catalog shared by world construction and writes."""
+        return self._catalog
+
+    def check_meal_report_state(self, guard: MealReportStateGuard) -> None:
+        """Reject changed plan/draft authority; callers also use this in transactions.
+
+        Plans and their presentation bindings are immutable. Checking the full
+        persisted value also protects lifecycle transitions. An absent draft is
+        authority too: a concurrent draft must not be bypassed by direct apply.
+        """
+        if not isinstance(guard, MealReportStateGuard):
+            raise TypeError("meal report state guard is required")
+        if guard.conversation_check is not None:
+            guard.conversation_check()
+        current = self.load_meal_plan(guard.persisted_plan.plan_id)
+        draft = self.load_active_meal_report_draft(
+            guard.chat_guid, plan_id=guard.persisted_plan.plan_id,
+        )
+        if current != guard.persisted_plan or current.status != "active" or draft != guard.draft:
+            raise MealReportDraftConflictError("frozen meal report authority changed")
+        if guard.application_clock is not None and not self._is_plan_reportable_for_final_application(
+            current, guard.service_calendar, evaluated_at=guard.application_clock.now(),
+        ):
+            raise MealReportDraftConflictError("frozen meal report context is no longer reportable")
+
     def _save_presentation_binding(
+        self,
         connection: sqlite3.Connection,
         plan_id: str,
         item_id: str,
         item: PlannedMealItem,
         timestamp: datetime,
+        plan: MealPlan,
     ) -> None:
+        from .meal_availability import freeze_plan_availability
+        # All new recommendations require pinned authority, including direct
+        # callers. History loading and the v17 backfill do not use this path.
+        for value in plan.items:
+            self._validate_plan_item_link(value)
+        self._catalog.validate_recommendation_generation(
+            plan.catalog_generation, plan.service_date, plan.meal,
+            tuple(value.food.occurrence for value in plan.items),
+        )
+        freeze_plan_availability(connection, plan_id, generation=plan.catalog_generation)
         binding = item.presentation_binding
         if binding is None:
             return  # Legacy/manual plans have no inferred presentation authority.
@@ -870,7 +1057,7 @@ class DurableMealState:
             raise TypeError("plan must be a MealPlan")
         identifier = plan_id or str(uuid4())
         _text(identifier, "plan_id")
-        timestamp = _utc_now() if created_at is None else _timestamp(created_at, "created_at")
+        timestamp = self._now() if created_at is None else _timestamp(created_at, "created_at")
         try:
             context = meal_context_key(plan.meal)
             slot = _resolved_meal_slot(plan.meal, meal_slot)
@@ -881,6 +1068,8 @@ class DurableMealState:
         connection = self._connection()
         try:
             with connection:
+                connection.execute("BEGIN IMMEDIATE")
+                self._require_slot_unowned(connection, plan.service_date, slot)
                 active_rows = connection.execute(
                     """
                     SELECT plan_id FROM meal_plans
@@ -892,14 +1081,8 @@ class DurableMealState:
                     raise ActiveMealPlanInvariantError(
                         "multiple active meal plans exist for one product meal slot"
                     )
-                connection.execute(
-                    """
-                    UPDATE meal_plans
-                    SET status = 'superseded'
-                    WHERE service_date = ? AND meal_slot = ? AND status = 'active'
-                    """,
-                    (plan.service_date.isoformat(), slot),
-                )
+                for active in active_rows:
+                    self._supersede_active_plan(connection, active['plan_id'], timestamp)
                 connection.execute(
                     """
                     INSERT INTO meal_plans
@@ -941,7 +1124,7 @@ class DurableMealState:
                             item.display_food_name,
                         ),
                     )
-                    self._save_presentation_binding(connection, identifier, plan.item_id(item), item, timestamp)
+                    self._save_presentation_binding(connection, identifier, plan.item_id(item), item, timestamp, plan)
         except ActiveMealPlanInvariantError:
             raise
         except (sqlite3.Error, NutritionCatalogError) as exc:
@@ -976,7 +1159,7 @@ class DurableMealState:
         token = delivery_token or str(uuid4())
         _text(identifier, "plan_id")
         _text(token, "delivery_token")
-        timestamp = _utc_now() if created_at is None else _timestamp(created_at, "created_at")
+        timestamp = self._now() if created_at is None else _timestamp(created_at, "created_at")
         try:
             context = meal_context_key(plan.meal)
             slot = (
@@ -1026,6 +1209,7 @@ class DurableMealState:
                 raise ScheduledRecommendationAlreadyExistsError(
                     "scheduled recommendation dispatch already exists"
                 )
+            self._require_slot_unowned(connection, plan.service_date, slot)
             active_rows = connection.execute(
                 """
                 SELECT plan_id FROM meal_plans
@@ -1082,7 +1266,7 @@ class DurableMealState:
                         item.display_food_name,
                     ),
                 )
-                self._save_presentation_binding(connection, identifier, plan.item_id(item), item, timestamp)
+                self._save_presentation_binding(connection, identifier, plan.item_id(item), item, timestamp, plan)
             connection.execute(
                 """
                 INSERT INTO scheduled_recommendation_dispatches
@@ -1097,6 +1281,11 @@ class DurableMealState:
                     token,
                     _timestamp_text(timestamp),
                 ),
+            )
+            connection.execute(
+                "UPDATE scheduled_recommendation_recoveries SET status='prepared' "
+                "WHERE service_date=? AND meal_slot=? AND status='pending'",
+                (plan.service_date.isoformat(), slot),
             )
             if pending_request is not None:
                 consumed = connection.execute(
@@ -1131,6 +1320,9 @@ class DurableMealState:
         except (sqlite3.Error, NutritionCatalogError) as exc:
             connection.rollback()
             raise MealReportApplicationError("unable to persist scheduled meal plan") from exc
+        except BaseException:
+            connection.rollback()
+            raise
         return PersistedMealPlan(identifier, plan, slot, timestamp, "active")
 
     def save_immediate_meal_request_plan(
@@ -1170,7 +1362,7 @@ class DurableMealState:
         token = delivery_token or str(uuid4())
         _text(identifier, "plan_id")
         _text(token, "delivery_token")
-        timestamp = _utc_now() if created_at is None else _timestamp(created_at, "created_at")
+        timestamp = self._now() if created_at is None else _timestamp(created_at, "created_at")
         try:
             context = meal_context_key(plan.meal)
             slot = _resolved_meal_slot(plan.meal, meal_slot)
@@ -1225,6 +1417,7 @@ class DurableMealState:
                 raise MealReportApplicationError(
                     "source event was already used by another meal request"
                 )
+            self._require_slot_unowned(connection, plan.service_date, slot)
             active_rows = connection.execute(
                 """
                 SELECT plan_id FROM meal_plans
@@ -1277,7 +1470,7 @@ class DurableMealState:
                         item.display_food_name,
                     ),
                 )
-                self._save_presentation_binding(connection, identifier, plan.item_id(item), item, timestamp)
+                self._save_presentation_binding(connection, identifier, plan.item_id(item), item, timestamp, plan)
             connection.execute(
                 """
                 INSERT INTO immediate_meal_request_dispatches
@@ -1332,9 +1525,12 @@ class DurableMealState:
         except MealReportApplicationError:
             connection.rollback()
             raise
-        except sqlite3.Error as exc:
+        except (sqlite3.Error, NutritionCatalogError) as exc:
             connection.rollback()
             raise MealReportApplicationError("unable to persist immediate meal request") from exc
+        except BaseException:
+            connection.rollback()
+            raise
         saved = self.load_immediate_meal_request_dispatch(source_event_id)
         if saved is None or saved.plan_id != identifier:
             raise MealReportApplicationError("immediate meal request disappeared after persistence")
@@ -1379,28 +1575,14 @@ class DurableMealState:
         dispatch: ImmediateMealRequestDispatch,
         *,
         started_at: datetime | None = None,
+        eligibility_check: Callable[[], bool] | None = None,
     ) -> bool:
         """Atomically claim one immediate request delivery."""
 
         if not isinstance(dispatch, ImmediateMealRequestDispatch):
             raise TypeError("dispatch must be an ImmediateMealRequestDispatch")
-        if dispatch.status != "pending_delivery":
-            return False
-        timestamp = _utc_now() if started_at is None else _timestamp(started_at, "started_at")
-        connection = self._connection()
-        try:
-            with connection:
-                claimed = connection.execute(
-                    """
-                    UPDATE immediate_meal_request_dispatches
-                    SET status = 'sending', delivery_started_at = ?
-                    WHERE source_event_id = ? AND plan_id = ? AND status = 'pending_delivery'
-                    """,
-                    (_timestamp_text(timestamp), dispatch.source_event_id, dispatch.plan_id),
-                )
-        except sqlite3.Error as exc:
-            raise MealReportApplicationError("unable to claim immediate request delivery") from exc
-        return claimed.rowcount == 1
+        timestamp = self._now() if started_at is None else _timestamp(started_at, "started_at")
+        return self._claim_delivery(dispatch, timestamp, eligibility_check)
 
     def release_immediate_meal_request_delivery(
         self,
@@ -1419,7 +1601,7 @@ class DurableMealState:
         *,
         delivered_at: datetime | None = None,
     ) -> ImmediateMealRequestDispatch:
-        timestamp = _utc_now() if delivered_at is None else _timestamp(delivered_at, "delivered_at")
+        timestamp = self._now() if delivered_at is None else _timestamp(delivered_at, "delivered_at")
         return self._transition_immediate_meal_request_dispatch(
             dispatch,
             expected_status="sending",
@@ -1469,7 +1651,7 @@ class DurableMealState:
         if not requested_foods and not whole_meal:
             raise ValueError("a targeted pending request needs requested foods")
         _text(reply_text, "reply_text")
-        timestamp = _utc_now() if created_at is None else _timestamp(created_at, "created_at")
+        timestamp = self._now() if created_at is None else _timestamp(created_at, "created_at")
         connection = self._connection()
         try:
             connection.execute("BEGIN IMMEDIATE")
@@ -1653,6 +1835,79 @@ class DurableMealState:
             raise MealReportApplicationError("unable to retire stale pending meal requests") from exc
         return int(updated.rowcount)
 
+    def load_scheduled_recovery(self, service_date: date, meal_slot: MealSlot):
+        row = self._connection().execute(
+            "SELECT * FROM scheduled_recommendation_recoveries WHERE service_date=? AND meal_slot=?",
+            (service_date.isoformat(), require_meal_slot(meal_slot)),
+        ).fetchone()
+        return None if row is None else self._recovery_from_row(row)
+
+    @staticmethod
+    def _recovery_from_row(row):
+        return ScheduledRecommendationRecovery(
+            date.fromisoformat(row['service_date']), row['meal_slot'], row['meal_id'],
+            datetime.fromisoformat(row['first_failed_at']), datetime.fromisoformat(row['retry_until']),
+            datetime.fromisoformat(row['last_failed_at']), row['conflict_count'], row['status'], row['reason'],
+        )
+
+    def record_generation_conflict(self, service_date, meal_id, meal_slot, *, failed_at, retry_until):
+        """Record no plan or delivery; preserve the first bounded recovery window."""
+        connection = self._connection()
+        with connection:
+            connection.execute(
+                """INSERT INTO scheduled_recommendation_recoveries
+                SELECT ?,?,?,?,?,?,1,'pending','catalog_generation_conflict'
+                WHERE NOT EXISTS (SELECT 1 FROM scheduled_recommendation_dispatches
+                                  WHERE service_date=? AND meal_slot=?)
+                  AND NOT EXISTS (SELECT 1 FROM meal_plans
+                                  WHERE service_date=? AND meal_slot=? AND status='active')
+                ON CONFLICT(service_date,meal_slot) DO UPDATE SET
+                    last_failed_at=excluded.last_failed_at,
+                    conflict_count=conflict_count+1, reason=excluded.reason
+                WHERE status='pending'""",
+                (service_date.isoformat(), require_meal_slot(meal_slot), canonical_meal_id(meal_id),
+                 _timestamp_text(failed_at), _timestamp_text(retry_until), _timestamp_text(failed_at),
+                 service_date.isoformat(), meal_slot, service_date.isoformat(), meal_slot),
+            )
+        return self.load_scheduled_recovery(service_date, meal_slot)
+
+    def update_scheduled_recovery(self, service_date, meal_slot, *, reason, status=None):
+        """Keep terminal failures visible, and never reopen a completed recovery."""
+        if status not in (None, 'exhausted', 'superseded'):
+            raise ValueError('invalid recovery transition')
+        connection = self._connection()
+        with connection:
+            connection.execute(
+                """UPDATE scheduled_recommendation_recoveries
+                SET reason=?, status=COALESCE(?,status)
+                WHERE service_date=? AND meal_slot=? AND status IN ('pending','prepared')""",
+                (reason, status, service_date.isoformat(), require_meal_slot(meal_slot)),
+            )
+
+    def expire_scheduled_recoveries(self, instant):
+        connection = self._connection()
+        now_us = recovery_instant_microseconds(instant)
+        # Existing v24 records remain ISO text. Parse offsets exactly inside
+        # the atomic UPDATE; SQLite's date functions round away microseconds.
+        connection.create_function('recovery_instant_us', 1,
+                                   recovery_instant_microseconds, deterministic=True)
+        with connection:
+            connection.execute(
+                """UPDATE scheduled_recommendation_recoveries
+                SET status='exhausted', reason='recovery_window_expired'
+                WHERE status IN ('pending','prepared') AND recovery_instant_us(retry_until)<=?
+                  AND NOT EXISTS (SELECT 1 FROM scheduled_recommendation_dispatches d
+                      WHERE d.service_date=scheduled_recommendation_recoveries.service_date
+                        AND d.meal_slot=scheduled_recommendation_recoveries.meal_slot
+                        AND d.status='delivered')""", (now_us,),
+            )
+
+    def unresolved_scheduled_recoveries(self):
+        return tuple(self._recovery_from_row(row) for row in self._connection().execute(
+            "SELECT * FROM scheduled_recommendation_recoveries "
+            "WHERE status IN ('pending','exhausted') ORDER BY service_date,meal_slot"
+        ))
+
     def load_scheduled_recommendation_dispatch(
         self,
         service_date: date,
@@ -1734,29 +1989,8 @@ class DurableMealState:
 
         if not isinstance(dispatch, ScheduledRecommendationDispatch):
             raise TypeError("dispatch must be a ScheduledRecommendationDispatch")
-        if dispatch.status != "pending_delivery":
-            return False
-        timestamp = _utc_now() if started_at is None else _timestamp(started_at, "started_at")
-        connection = self._connection()
-        try:
-            with connection:
-                claimed = connection.execute(
-                    """
-                    UPDATE scheduled_recommendation_dispatches
-                    SET status = 'sending', delivery_started_at = ?
-                    WHERE service_date = ? AND meal_slot = ? AND plan_id = ?
-                      AND status = 'pending_delivery'
-                    """,
-                    (
-                        _timestamp_text(timestamp),
-                        dispatch.service_date.isoformat(),
-                        dispatch.meal_slot,
-                        dispatch.plan_id,
-                    ),
-                )
-        except sqlite3.Error as exc:
-            raise MealReportApplicationError("unable to claim scheduled delivery") from exc
-        return claimed.rowcount == 1
+        timestamp = self._now() if started_at is None else _timestamp(started_at, "started_at")
+        return self._claim_delivery(dispatch, timestamp)
 
     def mark_scheduled_recommendation_delivered(
         self,
@@ -1764,20 +1998,20 @@ class DurableMealState:
         *,
         delivered_at: datetime | None = None,
     ) -> ScheduledRecommendationDispatch:
-        """Record delivery and retire only older same-slot recommendation lineage.
+        """Record the owned delivery without changing another plan's authority.
 
-        A later slot never mutates an earlier same-day slot. Replacements and
-        immediate-request lineage are retired only when they belong to this
-        exact product slot; the provider meal period is retained separately.
+        Persistence already arbitrated the date/product slot. A transport ACK
+        records that result; it never supersedes any other recommendation.
         """
 
         if not isinstance(dispatch, ScheduledRecommendationDispatch):
             raise TypeError("dispatch must be a ScheduledRecommendationDispatch")
         timestamp = (
-            _utc_now()
+            self._now()
             if delivered_at is None
             else _timestamp(delivered_at, "delivered_at")
         )
+        self._require_delivery_claim(dispatch)
         connection = self._connection()
         try:
             with connection:
@@ -1799,44 +2033,19 @@ class DurableMealState:
                     raise MealReportApplicationError(
                         "scheduled delivery state changed concurrently"
                     )
+                # A concurrent timer may have exhausted recovery while this
+                # outbound call was in flight. A real successful ACK resolves
+                # that uncertainty atomically with the delivered transition.
                 connection.execute(
-                    """
-                    WITH RECURSIVE requested_lineage(plan_id) AS (
-                        SELECT plan_id FROM immediate_meal_request_dispatches
-                        WHERE status = 'delivered'
-                        UNION
-                        SELECT replacement.replacement_plan_id
-                        FROM meal_recommendation_replacements AS replacement
-                        JOIN requested_lineage
-                          ON replacement.prior_plan_id = requested_lineage.plan_id
-                    )
-                    UPDATE meal_plans
-                    SET status = 'superseded'
-                    WHERE service_date = ? AND meal_slot = ?
-                      AND plan_id != ? AND status = 'active'
-                      AND plan_id IN (
-                          SELECT plan_id
-                          FROM scheduled_recommendation_dispatches
-                          WHERE service_date = ?
-                          UNION
-                          SELECT replacement_plan_id
-                          FROM meal_recommendation_replacements
-                          WHERE scheduled_origin_plan_id IS NOT NULL
-                          UNION
-                          SELECT plan_id FROM requested_lineage
-                      )
-                    """,
-                    (
-                        dispatch.service_date.isoformat(),
-                        dispatch.meal_slot,
-                        dispatch.plan_id,
-                        dispatch.service_date.isoformat(),
-                    ),
+                    "UPDATE scheduled_recommendation_recoveries SET status='prepared', reason='delivered' "
+                    "WHERE service_date=? AND meal_slot=? AND status IN ('pending','prepared','exhausted')",
+                    (dispatch.service_date.isoformat(), dispatch.meal_slot),
                 )
         except MealReportApplicationError:
             raise
         except sqlite3.Error as exc:
             raise MealReportApplicationError("unable to update scheduled delivery") from exc
+        self._forget_delivery_claim(dispatch)
         updated = self.load_scheduled_recommendation_dispatch(
             dispatch.service_date,
             dispatch.persisted_plan.plan.meal,
@@ -1865,6 +2074,7 @@ class DurableMealState:
         dispatch: ScheduledRecommendationDispatch,
         *,
         expired_at: datetime | None = None,
+        claimed_not_sent: bool = False,
     ) -> ScheduledRecommendationDispatch:
         """Close an unsent plan after its configured delivery window ends.
 
@@ -1877,45 +2087,45 @@ class DurableMealState:
 
         if not isinstance(dispatch, ScheduledRecommendationDispatch):
             raise TypeError("dispatch must be a ScheduledRecommendationDispatch")
+        if not isinstance(claimed_not_sent, bool):
+            raise TypeError('claimed_not_sent must be a bool')
+        # Only the successful claimant may pass True, before invoking transport.
+        # Never use this for an unknown/in-flight outbound result.
+        if claimed_not_sent:
+            self._require_delivery_claim(dispatch)
+        expected_status = 'sending' if claimed_not_sent else 'pending_delivery'
         if dispatch.status != "pending_delivery":
             return dispatch
-        timestamp = _utc_now() if expired_at is None else _timestamp(expired_at, "expired_at")
+        timestamp = self._now() if expired_at is None else _timestamp(expired_at, "expired_at")
         connection = self._connection()
         try:
             with connection:
+                connection.execute("BEGIN IMMEDIATE")
                 transitioned = connection.execute(
                     """
                     UPDATE scheduled_recommendation_dispatches
                     SET status = 'expired', expired_at = ?
                     WHERE service_date = ? AND meal_slot = ? AND plan_id = ?
-                      AND status = 'pending_delivery'
+                      AND status = ?
                     """,
                     (
                         _timestamp_text(timestamp),
                         dispatch.service_date.isoformat(),
                         dispatch.meal_slot,
                         dispatch.plan_id,
+                        expected_status,
                     ),
                 )
                 if transitioned.rowcount != 1:
                     raise MealReportApplicationError(
                         "scheduled delivery state changed concurrently"
                     )
-                # A concurrent explicit replacement may already have
-                # superseded this plan.  In that case zero rows is valid; an
-                # active row, however, must be retired with the expiry.
-                connection.execute(
-                    """
-                    UPDATE meal_plans
-                    SET status = 'superseded'
-                    WHERE plan_id = ? AND status = 'active'
-                    """,
-                    (dispatch.plan_id,),
-                )
+                self._supersede_active_plan(connection, dispatch.plan_id, timestamp, recovery_status='exhausted')
         except MealReportApplicationError:
             raise
         except sqlite3.Error as exc:
             raise MealReportApplicationError("unable to expire scheduled delivery") from exc
+        self._forget_delivery_claim(dispatch)
         updated = self.load_scheduled_recommendation_dispatch(
             dispatch.service_date,
             dispatch.persisted_plan.plan.meal,
@@ -1998,7 +2208,7 @@ class DurableMealState:
         token = delivery_token or str(uuid4())
         _text(identifier, "replacement_plan_id")
         _text(token, "delivery_token")
-        timestamp = _utc_now() if created_at is None else _timestamp(created_at, "created_at")
+        timestamp = self._now() if created_at is None else _timestamp(created_at, "created_at")
         rejected_identities = {
             _plan_item_food_identity(prior_plan.plan.item_for_id(item_id))
             for item_id in rejected_plan_item_ids
@@ -2121,17 +2331,8 @@ class DurableMealState:
                     else str(inherited_origin["scheduled_origin_plan_id"])
                 )
 
-            retired = connection.execute(
-                """
-                UPDATE meal_plans SET status = 'superseded'
-                WHERE plan_id = ? AND status = 'active'
-                """,
-                (prior_plan.plan_id,),
-            )
-            if retired.rowcount != 1:
-                raise MealRecommendationReplacementConflictError(
-                    "prior meal plan could not be superseded"
-                )
+            if self._supersede_active_plan(connection, prior_plan.plan_id, timestamp) != 1:
+                raise MealRecommendationReplacementConflictError("prior meal plan could not be superseded")
             connection.execute(
                 """
                 INSERT INTO meal_plans
@@ -2173,7 +2374,7 @@ class DurableMealState:
                         item.display_food_name,
                     ),
                 )
-                self._save_presentation_binding(connection, identifier, replacement_plan.item_id(item), item, timestamp)
+                self._save_presentation_binding(connection, identifier, replacement_plan.item_id(item), item, timestamp, replacement_plan)
             connection.execute(
                 """
                 INSERT INTO meal_recommendation_replacements
@@ -2244,6 +2445,9 @@ class DurableMealState:
         except (sqlite3.Error, NutritionCatalogError) as exc:
             connection.rollback()
             raise MealReportApplicationError("unable to persist replacement meal plan") from exc
+        except BaseException:
+            connection.rollback()
+            raise
         saved = self.load_meal_recommendation_replacement_dispatch(source_event_id)
         if saved is None or saved.plan_id != identifier:
             raise MealReportApplicationError("replacement dispatch disappeared after persistence")
@@ -2292,33 +2496,14 @@ class DurableMealState:
         dispatch: MealRecommendationReplacementDispatch,
         *,
         started_at: datetime | None = None,
+        eligibility_check: Callable[[], bool] | None = None,
     ) -> bool:
         """Atomically claim one known-pending replacement delivery."""
 
         if not isinstance(dispatch, MealRecommendationReplacementDispatch):
             raise TypeError("dispatch must be a MealRecommendationReplacementDispatch")
-        if dispatch.status != "pending_delivery":
-            return False
-        timestamp = _utc_now() if started_at is None else _timestamp(started_at, "started_at")
-        connection = self._connection()
-        try:
-            with connection:
-                claimed = connection.execute(
-                    """
-                    UPDATE meal_recommendation_replacements
-                    SET status = 'sending', delivery_started_at = ?
-                    WHERE source_event_id = ? AND replacement_plan_id = ?
-                      AND status = 'pending_delivery'
-                    """,
-                    (
-                        _timestamp_text(timestamp),
-                        dispatch.source_event_id,
-                        dispatch.plan_id,
-                    ),
-                )
-        except sqlite3.Error as exc:
-            raise MealReportApplicationError("unable to claim replacement delivery") from exc
-        return claimed.rowcount == 1
+        timestamp = self._now() if started_at is None else _timestamp(started_at, "started_at")
+        return self._claim_delivery(dispatch, timestamp, eligibility_check)
 
     def release_replacement_recommendation_delivery(
         self,
@@ -2342,7 +2527,7 @@ class DurableMealState:
     ) -> MealRecommendationReplacementDispatch:
         """Mark the immutable replacement recommendation as delivered once."""
 
-        timestamp = _utc_now() if delivered_at is None else _timestamp(delivered_at, "delivered_at")
+        timestamp = self._now() if delivered_at is None else _timestamp(delivered_at, "delivered_at")
         return self._transition_replacement_dispatch(
             dispatch,
             expected_status="sending",
@@ -2617,7 +2802,8 @@ class DurableMealState:
         return tuple(
             plan
             for plan in self._list_all_active_meal_plans()
-            if not self._is_current_reportable_meal_plan(plan, local_now)
+            if not self._slot_has_sending(self._connection(), plan.plan.service_date, plan.meal_slot)
+            and not self._is_current_reportable_meal_plan(plan, local_now)
             and service_calendar.has_plan_become_stale(
                 plan.plan.service_date,
                 plan.plan.meal,
@@ -2674,6 +2860,8 @@ class DurableMealState:
             raise TypeError("evaluated_at must be a timezone-aware datetime")
         if plan.status != "active" or plan.plan.service_date != evaluated_at.date():
             return False
+        if self._slot_has_sending(self._connection(), plan.plan.service_date, plan.meal_slot):
+            return False
         delivery_state = self._reportable_delivery_state(plan.plan_id)
         if delivery_state is not None:
             return delivery_state
@@ -2712,18 +2900,9 @@ class DurableMealState:
             connection.execute("BEGIN IMMEDIATE")
             stale = self._stale_active_meal_plans(service_calendar, local_now)
             for persisted in stale:
-                retired = connection.execute(
-                    """
-                    UPDATE meal_plans
-                    SET status = 'superseded'
-                    WHERE plan_id = ? AND status = 'active'
-                    """,
-                    (persisted.plan_id,),
-                )
-                if retired.rowcount != 1:
-                    raise MealReportApplicationError(
-                        "stale meal plan could not be retired"
-                    )
+                if self._supersede_active_plan(connection, persisted.plan_id, local_now,
+                        recovery_status='exhausted') != 1:
+                    raise MealReportApplicationError("stale meal plan could not be retired")
             connection.commit()
         except MealReportApplicationError:
             connection.rollback()
@@ -2743,7 +2922,7 @@ class DurableMealState:
 
         _text(source_event_id, "source_event_id")
         row = self._connection().execute(
-            "SELECT plan_id FROM meal_report_applications WHERE source_event_id = ?",
+            "SELECT plan_id FROM meal_report_applications WHERE source_event_id = ? AND application_kind='meal'",
             (source_event_id,),
         ).fetchone()
         if row is None:
@@ -2765,7 +2944,7 @@ class DurableMealState:
 
         _text(source_event_id, "source_event_id")
         row = self._connection().execute(
-            "SELECT plan_id FROM meal_report_applications WHERE source_event_id = ?",
+            "SELECT plan_id FROM meal_report_applications WHERE source_event_id = ? AND application_kind='meal'",
             (source_event_id,),
         ).fetchone()
         if row is None:
@@ -2803,7 +2982,7 @@ class DurableMealState:
         row = self._connection().execute(
             """
             SELECT draft_id, chat_guid, plan_id, status, revision, last_prompt,
-                   created_at, updated_at, completed_at, cancelled_at
+                   created_at, updated_at, completed_at, cancelled_at, report_scope
             FROM meal_report_drafts
             WHERE draft_id = ?
             """,
@@ -2881,7 +3060,7 @@ class DurableMealState:
         _text(reply_text, "reply_text")
         if draft_id is not None:
             _text(draft_id, "draft_id")
-        timestamp = _utc_now() if processed_at is None else _timestamp(processed_at, "processed_at")
+        timestamp = self._now() if processed_at is None else _timestamp(processed_at, "processed_at")
         connection = self._connection()
         try:
             connection.execute("BEGIN IMMEDIATE")
@@ -2961,7 +3140,7 @@ class DurableMealState:
         }:
             raise ValueError("pre-route outcome type is invalid")
         _text(reply_text, "reply_text")
-        timestamp = _utc_now() if processed_at is None else _timestamp(processed_at, "processed_at")
+        timestamp = self._now() if processed_at is None else _timestamp(processed_at, "processed_at")
         connection = self._connection()
         try:
             connection.execute("BEGIN IMMEDIATE")
@@ -3023,6 +3202,9 @@ class DurableMealState:
         source_event_id: str,
         intent: MealReportIntent,
         processed_at: datetime | None = None,
+        report_state_guard: MealReportStateGuard | None = None,
+        report_scope: str = "unknown",
+        previous_proposal=None,
     ) -> tuple[MealReportDraft, MealReportMessageEvent]:
         """Create or revision-guardedly update one draft and record its GUID.
 
@@ -3059,7 +3241,7 @@ class DurableMealState:
         _text(source_event_id, "source_event_id")
         _intent(intent)
         self._validate_draft_contents(persisted_plan, planned_items, unplanned_items, clarifications)
-        timestamp = _utc_now() if processed_at is None else _timestamp(processed_at, "processed_at")
+        timestamp = self._now() if processed_at is None else _timestamp(processed_at, "processed_at")
         identifier = current_draft.draft_id if current_draft is not None else str(uuid4())
         connection = self._connection()
         try:
@@ -3075,6 +3257,14 @@ class DurableMealState:
                     raise MealReportApplicationError("message event references a missing report draft")
                 connection.rollback()
                 return existing_draft, event
+            if report_state_guard is not None:
+                self.check_meal_report_state(report_state_guard)
+            if previous_proposal is not None:
+                from .meal_report_proposal import MealReportProposalStore
+                store = MealReportProposalStore(self)
+                if store.load(previous_proposal.proposal_revision_id) != previous_proposal or previous_proposal.status != "awaiting_confirmation":
+                    raise MealReportDraftConflictError("proposal baseline changed")
+                connection.execute("UPDATE meal_report_proposals SET status='superseded',resolved_at=? WHERE proposal_revision_id=?", (_timestamp_text(timestamp), previous_proposal.proposal_revision_id))
             lifecycle = connection.execute(
                 "SELECT status FROM meal_plans WHERE plan_id = ?",
                 (persisted_plan.plan_id,),
@@ -3141,6 +3331,7 @@ class DurableMealState:
                     superseded_at=timestamp,
                 )
             for table_name in (
+                "meal_report_historical_offers",
                 "meal_report_draft_planned_items",
                 "meal_report_draft_unplanned_items",
                 "meal_report_draft_clarifications",
@@ -3170,6 +3361,7 @@ class DurableMealState:
                     _timestamp_text(timestamp),
                 ),
             )
+            connection.execute("UPDATE meal_report_drafts SET report_scope=? WHERE draft_id=?", (report_scope, identifier))
             connection.commit()
         except (MealReportApplicationError, MealReportDraftConflictError):
             connection.rollback()
@@ -3208,7 +3400,7 @@ class DurableMealState:
             raise MealReportApplicationError("only an open report draft can be cancelled")
         _text(source_event_id, "source_event_id")
         _text(reply_text, "reply_text")
-        timestamp = _utc_now() if processed_at is None else _timestamp(processed_at, "processed_at")
+        timestamp = self._now() if processed_at is None else _timestamp(processed_at, "processed_at")
         connection = self._connection()
         try:
             connection.execute("BEGIN IMMEDIATE")
@@ -3280,7 +3472,7 @@ class DurableMealState:
         superseded_by_source_event_id: str,
         superseded_at: datetime,
     ) -> None:
-        """Archive only facts explicitly replaced by a higher fact revision."""
+        """Archive revised facts and explicitly removed additional facts."""
 
         planned_by_id = {item.plan_item_id: item for item in planned_items}
         for prior in current_draft.planned_items:
@@ -3293,8 +3485,8 @@ class DurableMealState:
                 (draft_id, plan_item_id, fact_revision, action, official_servings,
                  quantity_source, original_reference_text, original_quantity_text,
                  quantity_status, unresolved_reason, last_source_event_id,
-                 superseded_by_source_event_id, superseded_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 superseded_by_source_event_id, superseded_at, quantity_evidence_json)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     current_draft.draft_id,
@@ -3310,12 +3502,13 @@ class DurableMealState:
                     prior.last_source_event_id,
                     superseded_by_source_event_id,
                     _timestamp_text(superseded_at),
+                    prior.quantity_evidence_json,
                 ),
             )
         unplanned_by_id = {item.fact_id: item for item in unplanned_items}
         for position, prior in enumerate(current_draft.unplanned_items):
             replacement = unplanned_by_id.get(prior.fact_id)
-            if replacement is None or replacement.fact_revision <= prior.fact_revision:
+            if replacement is not None and replacement.fact_revision <= prior.fact_revision:
                 continue
             connection.execute(
                 """
@@ -3325,8 +3518,8 @@ class DurableMealState:
                  occurrence_id, nutrition_snapshot_id, source_kind, source_value,
                  content_signature, quantity_status, official_servings,
                  quantity_source, quantity_unresolved_reason, confidence,
-                 last_source_event_id, superseded_by_source_event_id, superseded_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 last_source_event_id, superseded_by_source_event_id, superseded_at, quantity_evidence_json, historical_offer_json)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     current_draft.draft_id,
@@ -3351,6 +3544,8 @@ class DurableMealState:
                     prior.last_source_event_id,
                     superseded_by_source_event_id,
                     _timestamp_text(superseded_at),
+                    prior.quantity_evidence_json,
+                    prior.historical_offer.to_json() if prior.historical_offer else None,
                 ),
             )
 
@@ -3370,6 +3565,7 @@ class DurableMealState:
             "That earlier recommendation is no longer reportable. I haven't logged anything."
         ),
         recorded_at: datetime | None = None,
+        report_state_guard: MealReportStateGuard | None = None,
     ) -> AppliedMealReport:
         """Atomically apply one complete draft, close it, and record its GUID.
 
@@ -3437,7 +3633,7 @@ class DurableMealState:
             planned_items=planned_items,
             unplanned_items=unplanned_items,
         )
-        timestamp = _utc_now() if recorded_at is None else _timestamp(recorded_at, "recorded_at")
+        timestamp = self._now() if recorded_at is None else _timestamp(recorded_at, "recorded_at")
         connection = self._connection()
         try:
             connection.execute("BEGIN IMMEDIATE")
@@ -3462,6 +3658,8 @@ class DurableMealState:
                     raise MealReportApplicationError("meal report application is missing")
                 connection.rollback()
                 return applied
+            if report_state_guard is not None:
+                self.check_meal_report_state(report_state_guard)
             draft_row = connection.execute(
                 """
                 SELECT plan_id, status, revision FROM meal_report_drafts
@@ -3479,6 +3677,7 @@ class DurableMealState:
             current_draft = self.load_meal_report_draft(draft.draft_id)
             if current_draft != draft:
                 raise MealReportDraftConflictError("meal report draft changed concurrently")
+            self._require_slot_unowned(connection, draft.persisted_plan.plan.service_date, draft.persisted_plan.meal_slot)
             current_plan = self.load_meal_plan(draft.plan_id)
             if current_plan is None:
                 raise MealReportApplicationError("persisted meal plan is missing")
@@ -3489,13 +3688,7 @@ class DurableMealState:
                 evaluated_at=local_now,
             ):
                 if current_plan.plan.service_date != local_now.date():
-                    connection.execute(
-                        """
-                        UPDATE meal_plans SET status = 'superseded'
-                        WHERE plan_id = ? AND status = 'active'
-                        """,
-                        (draft.plan_id,),
-                    )
+                    self._supersede_active_plan(connection, draft.plan_id, timestamp)
                 cancelled = connection.execute(
                     """
                     UPDATE meal_report_drafts
@@ -3577,6 +3770,7 @@ class DurableMealState:
                 superseded_at=timestamp,
             )
             for table_name in (
+                "meal_report_historical_offers",
                 "meal_report_draft_planned_items",
                 "meal_report_draft_unplanned_items",
                 "meal_report_draft_clarifications",
@@ -3676,6 +3870,7 @@ class DurableMealState:
         intent: Literal["meal_report", "clarification_answer"] = "meal_report",
         unavailable_reply_text: str | None = None,
         recorded_at: datetime | None = None,
+        report_state_guard: MealReportStateGuard | None = None,
     ) -> AppliedMealReport:
         """Atomically persist accepted intake and complete one active plan.
 
@@ -3712,7 +3907,7 @@ class DurableMealState:
             raise ValueError("application message intent is invalid")
         if not _same_plan(persisted_plan.plan, report.plan):
             raise MealReportApplicationError("reconciled report does not belong to persisted plan")
-        timestamp = _utc_now() if recorded_at is None else _timestamp(recorded_at, "recorded_at")
+        timestamp = self._now() if recorded_at is None else _timestamp(recorded_at, "recorded_at")
         connection = self._connection()
         existing = connection.execute(
             "SELECT plan_id FROM meal_report_applications WHERE source_event_id = ?",
@@ -3755,6 +3950,9 @@ class DurableMealState:
                         self._load_event_intake(source_event_id),
                         report.skipped_items,
                     )
+                if report_state_guard is not None:
+                    self.check_meal_report_state(report_state_guard)
+                self._require_slot_unowned(connection, persisted_plan.plan.service_date, persisted_plan.meal_slot)
                 current_plan = self.load_meal_plan(persisted_plan.plan_id)
                 if current_plan is None:
                     raise MealReportApplicationError("persisted meal plan is missing")
@@ -3768,13 +3966,7 @@ class DurableMealState:
                         evaluated_at=local_now,
                     ):
                         if current_plan.plan.service_date != local_now.date():
-                            connection.execute(
-                                """
-                                UPDATE meal_plans SET status = 'superseded'
-                                WHERE plan_id = ? AND status = 'active'
-                                """,
-                                (persisted_plan.plan_id,),
-                            )
+                            self._supersede_active_plan(connection, persisted_plan.plan_id, timestamp)
                         if message_event_requested:
                             assert chat_guid is not None
                             assert unavailable_reply_text is not None
@@ -3896,6 +4088,13 @@ class DurableMealState:
 
         return self.load_daily_ledger(service_date)
 
+    def load_optimizer_ledger(self, service_date: date, meal=None) -> DailyLedger:
+        """Food-only goal budget, after requiring earlier meals to be resolved."""
+        from .earlier_meals import require_resolved
+        if meal is not None:
+            require_resolved(self,service_date,meal)
+        return self.load_daily_ledger(service_date)
+
     def claim_shake_reminder(
         self,
         plan_id: str,
@@ -3911,7 +4110,7 @@ class DurableMealState:
 
         _text(plan_id, "plan_id")
         _text(chat_guid, "chat_guid")
-        timestamp = claimed_at or datetime.now(timezone.utc)
+        timestamp = claimed_at or self._now()
         _timestamp(timestamp, "claimed_at")
         connection = self._connection()
         with connection:
@@ -3935,7 +4134,7 @@ class DurableMealState:
 
         _text(plan_id, "plan_id")
         _text(chat_guid, "chat_guid")
-        timestamp = delivered_at or datetime.now(timezone.utc)
+        timestamp = delivered_at or self._now()
         _timestamp(timestamp, "delivered_at")
         connection = self._connection()
         with connection:
@@ -3993,6 +4192,7 @@ class DurableMealState:
         *,
         confirmed: bool,
         resolved_at: datetime | None = None,
+        conversation_check: Callable[[], None] | None = None,
     ) -> sqlite3.Row:
         """Atomically resolve a pending shake once, freezing nutrition if drunk."""
 
@@ -4001,10 +4201,13 @@ class DurableMealState:
         _text(source_event_id, "source_event_id")
         if shake_slot not in {"breakfast_shake", "dinner_shake"}:
             raise ValueError("invalid shake slot")
-        timestamp = resolved_at or datetime.now(timezone.utc)
+        timestamp = resolved_at or self._now()
         _timestamp(timestamp, "resolved_at")
         connection = self._connection()
         with connection:
+            if conversation_check is not None:
+                connection.execute("BEGIN IMMEDIATE")
+                conversation_check()
             replay = self.load_shake_for_source_event(source_event_id)
             if replay is not None:
                 if replay["chat_guid"] != chat_guid:
@@ -4043,6 +4246,9 @@ class DurableMealState:
         """Return meal intake plus confirmed shakes; unestimated nutrients stay unknown."""
 
         meal_total = self.load_recommendation_ledger(service_date).total_consumed_nutrients
+        return add_nutrients(meal_total,*self._confirmed_shake_nutrients(service_date))
+
+    def _confirmed_shake_nutrients(self, service_date: date):
         rows = self._connection().execute(
             """
             SELECT calories_kcal, protein_g, carbohydrates_g, fat_g
@@ -4051,7 +4257,7 @@ class DurableMealState:
             """,
             (service_date.isoformat(),),
         ).fetchall()
-        profiles = tuple(
+        return tuple(
             NutrientProfile(
                 calories_kcal=Decimal(row["calories_kcal"]),
                 protein_g=Decimal(row["protein_g"]),
@@ -4060,7 +4266,6 @@ class DurableMealState:
             )
             for row in rows
         )
-        return add_nutrients(meal_total, *profiles)
 
     def get_daily_intake(self, service_date: date) -> tuple[AcceptedIntakeEntry, ...]:
         """Load accepted intake in recorded order without recalculating nutrition."""
@@ -4071,7 +4276,7 @@ class DurableMealState:
             SELECT intake_id, source_event_id, service_date, recorded_at, meal,
                    plan_id, plan_item_id, occurrence_id, nutrition_snapshot_id,
                    source_kind, source_value, content_signature, official_servings,
-                   quantity_source, original_reference_text, original_quantity_text
+                   quantity_source, original_reference_text, original_quantity_text, quantity_evidence_json
             FROM accepted_intake_entries
             WHERE service_date = ?
             ORDER BY recorded_at, item_position, intake_id
@@ -4139,8 +4344,17 @@ class DurableMealState:
         source_event_id: str,
         recorded_at: datetime,
         position: int,
+        *, quantity_evidence_json: str | None = None,
     ) -> None:
         food, servings, source, plan_item_id, reference_text, quantity_text = proposed
+        context = self._connection().execute(
+            "SELECT plan.service_date,plan.meal_slot,plan.plan_id FROM meal_report_applications application "
+            "JOIN meal_plans plan ON plan.plan_id=application.plan_id WHERE application.source_event_id=?",
+            (source_event_id,)).fetchone()
+        if context is None:
+            raise MealReportApplicationError("intake has no application context")
+        if food.occurrence.service_date.isoformat() != context["service_date"]:
+            self._validate_historical_intake_authority(food, str(context["plan_id"]),source_event_id=source_event_id,official_servings=servings)
         _positive_decimal(servings, "official_servings")
         self._validate_food_link(food)
         self._connection().execute(
@@ -4149,17 +4363,17 @@ class DurableMealState:
             (intake_id, source_event_id, service_date, recorded_at, meal, plan_id,
              plan_item_id, occurrence_id, nutrition_snapshot_id, source_kind,
              source_value, content_signature, official_servings, quantity_source,
-             original_reference_text, original_quantity_text, item_position)
-            SELECT ?, ?, ?, ?, ?, application.plan_id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+             original_reference_text, original_quantity_text, item_position, quantity_evidence_json)
+            SELECT ?, ?, ?, ?, ?, application.plan_id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
             FROM meal_report_applications AS application
             WHERE application.source_event_id = ?
             """,
             (
                 str(uuid4()),
                 source_event_id,
-                food.occurrence.service_date.isoformat(),
+                context["service_date"],
                 _timestamp_text(recorded_at),
-                food.occurrence.meal_period_name,
+                context["meal_slot"],
                 plan_item_id,
                 food.occurrence.occurrence_id,
                 food.nutrition_snapshot_id,
@@ -4171,6 +4385,7 @@ class DurableMealState:
                 reference_text,
                 quantity_text,
                 position,
+                quantity_evidence_json,
                 source_event_id,
             ),
         )
@@ -4231,7 +4446,7 @@ class DurableMealState:
                 SELECT plan_item_id, action, official_servings, quantity_source,
                        original_reference_text, original_quantity_text,
                        quantity_status, unresolved_reason, last_source_event_id,
-                       fact_revision
+                       fact_revision, quantity_evidence_json
                 FROM meal_report_draft_planned_items
                 WHERE draft_id = ?
                 ORDER BY plan_item_id
@@ -4260,6 +4475,7 @@ class DurableMealState:
                     if item_row["last_source_event_id"] is None
                     else str(item_row["last_source_event_id"]),
                     int(item_row["fact_revision"]),
+                    item_row["quantity_evidence_json"],
                 )
                 for item_row in planned_rows
             )
@@ -4270,7 +4486,7 @@ class DurableMealState:
                        nutrition_snapshot_id, source_kind, source_value,
                        content_signature, quantity_status, official_servings,
                        quantity_source, quantity_unresolved_reason, confidence,
-                       last_source_event_id, fact_revision
+                       last_source_event_id, fact_revision, quantity_evidence_json
                 FROM meal_report_draft_unplanned_items
                 WHERE draft_id = ?
                 ORDER BY item_position
@@ -4318,12 +4534,14 @@ class DurableMealState:
                         if item_row["last_source_event_id"] is None
                         else str(item_row["last_source_event_id"]),
                         int(item_row["fact_revision"]),
+                        self._load_historical_offer(draft_id, str(item_row["fact_id"])),
+                        item_row["quantity_evidence_json"],
                     )
                 )
             clarification_rows = self._connection().execute(
                 """
                 SELECT clarification_position, reason, plan_item_id, food_text,
-                       quantity_text
+                       quantity_text, fact_key, dimension, candidate_keys_json
                 FROM meal_report_draft_clarifications
                 WHERE draft_id = ?
                 ORDER BY clarification_position
@@ -4346,6 +4564,8 @@ class DurableMealState:
                         None
                         if clarification_row["quantity_text"] is None
                         else str(clarification_row["quantity_text"]),
+                        clarification_row["fact_key"], clarification_row["dimension"],
+                        tuple(json.loads(clarification_row["candidate_keys_json"])),
                     )
                 )
             draft = MealReportDraft(
@@ -4362,6 +4582,7 @@ class DurableMealState:
                 _parse_timestamp(row["updated_at"], "draft updated_at"),
                 _optional_timestamp(row["completed_at"], "draft completed_at"),
                 _optional_timestamp(row["cancelled_at"], "draft cancelled_at"),
+                str(row["report_scope"]),
             )
             self._validate_draft_contents(
                 persisted_plan,
@@ -4386,14 +4607,76 @@ class DurableMealState:
                 raise MealReportApplicationError("draft planned item does not belong to its plan")
             seen.add(item.plan_item_id)
         for item in unplanned_items:
+            if item.historical_offer is not None:
+                for choice in item.historical_offer.choices:
+                    load_offered_food(self._catalog, choice, persisted_plan.plan.service_date)
+                if item.historical_offer.selection_event_id is not None and item.food is None:
+                    raise MealReportApplicationError("selected historical authority lacks resolved food identity")
+                if item.food is not None:
+                    if not item.historical_offer.selection_event_id:
+                        raise MealReportApplicationError("historical identity lacks explicit selection")
+                    selected = next(c for c in item.historical_offer.choices if c.occurrence_id == item.historical_offer.selected_occurrence_id)
+                    if not choice_matches_food(selected, item.food):
+                        raise MealReportApplicationError("historical fact differs from selected offer")
             if item.food is not None:
                 self._validate_food_link(item.food)
+                if item.food.occurrence.service_date != persisted_plan.plan.service_date and item.historical_offer is None:
+                    raise MealReportApplicationError("cross-date draft food lacks historical authority")
         for clarification in clarifications:
             if (
                 clarification.plan_item_id is not None
                 and persisted_plan.plan.item_for_id(clarification.plan_item_id) is None
             ):
                 raise MealReportApplicationError("draft clarification does not belong to its plan")
+
+    def _validate_historical_intake_authority(self, food: ResolvedFood, plan_id: str, *, source_event_id=None, official_servings=None) -> None:
+        rows = self._connection().execute(
+            "SELECT offer.draft_id,offer.fact_id FROM meal_report_historical_offers offer "
+            "JOIN meal_report_drafts draft ON draft.draft_id=offer.draft_id "
+            "JOIN meal_report_draft_unplanned_items fact ON fact.draft_id=offer.draft_id AND fact.fact_id=offer.fact_id "
+            "WHERE draft.plan_id=? AND offer.authority_state='selected' AND fact.occurrence_id=? AND fact.nutrition_snapshot_id=?",
+            (plan_id, food.occurrence.occurrence_id, food.nutrition_snapshot_id)).fetchall()
+        for row in rows:
+            offer = self._load_historical_offer(row["draft_id"], row["fact_id"])
+            for choice in offer.choices:
+                if (choice.occurrence_id == offer.selected_occurrence_id and choice.snapshot_id == offer.selected_snapshot_id
+                    and choice_matches_food(choice, food)):
+                    return
+        # A fully authoritative first-turn report may freeze without a draft.
+        # Its exact committed proposal is the durable selected-offer authority.
+        if source_event_id is not None:
+            from .meal_report_proposal import MealReportProposalStore
+            store=MealReportProposalStore(self)
+            bound=self._connection().execute("""SELECT proposal_revision_id FROM meal_report_proposals
+                WHERE plan_id=? AND status='committed' AND application_source_event_id=?""",(plan_id,source_event_id)).fetchall()
+            for row in bound:
+                proposal=store.load(row[0]);_,facts=store._facts(proposal)
+                for fact in facts:
+                    offer=fact.historical_offer
+                    if offer is None or fact.food is None or fact.official_servings!=official_servings:continue
+                    event=self.load_meal_report_message_event(offer.selection_event_id) if offer.selection_event_id else None
+                    if event is None or event.chat_guid!=proposal.chat_guid or event.plan_id!=plan_id:continue
+                    if offer.selection_event_id not in proposal.payload['source_guids']:continue
+                    if not _same_food(fact.food,food):continue
+                    if any(c.occurrence_id==offer.selected_occurrence_id and c.snapshot_id==offer.selected_snapshot_id
+                        and choice_matches_food(c,food) for c in offer.choices):return
+        raise MealReportApplicationError("cross-date intake lacks selected historical recipe authority")
+
+    def _load_historical_offer(self, draft_id: str, fact_id: str) -> HistoricalRecipeOffer | None:
+        row = self._connection().execute(
+            "SELECT * FROM meal_report_historical_offers WHERE draft_id=? AND fact_id=?",
+            (draft_id, fact_id)).fetchone()
+        if row is None:
+            return None
+        try:
+            offer = HistoricalRecipeOffer.from_json(row["offer_json"])
+            if (row["offer_revision"] != offer.revision or row["selected_snapshot_id"] != offer.selected_snapshot_id
+                or row["selection_source_event_id"] != offer.selection_event_id
+                or row["authority_state"] != ("selected" if offer.selection_event_id else "offered")):
+                raise ValueError("offer structured columns disagree")
+            return offer
+        except (TypeError, ValueError, KeyError):
+            raise MealReportDraftConflictError("historical offer authority is corrupt") from None
 
     def _insert_draft_contents(
         self,
@@ -4409,8 +4692,8 @@ class DurableMealState:
                 INSERT INTO meal_report_draft_planned_items
                 (draft_id, plan_item_id, action, official_servings, quantity_source,
                  original_reference_text, original_quantity_text, quantity_status,
-                 unresolved_reason, last_source_event_id, fact_revision)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 unresolved_reason, last_source_event_id, fact_revision, quantity_evidence_json)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     draft_id,
@@ -4424,6 +4707,7 @@ class DurableMealState:
                     item.unresolved_reason,
                     item.last_source_event_id,
                     item.fact_revision,
+                    item.quantity_evidence_json,
                 ),
             )
         for position, item in enumerate(unplanned_items):
@@ -4435,8 +4719,8 @@ class DurableMealState:
                  nutrition_snapshot_id, source_kind, source_value, content_signature,
                  quantity_status, official_servings, quantity_source,
                  quantity_unresolved_reason, confidence, last_source_event_id,
-                 fact_revision)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 fact_revision, quantity_evidence_json)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     draft_id,
@@ -4459,15 +4743,23 @@ class DurableMealState:
                     item.confidence,
                     item.last_source_event_id,
                     item.fact_revision,
+                    item.quantity_evidence_json,
                 ),
             )
+            if item.historical_offer is not None:
+                offer = item.historical_offer
+                connection.execute(
+                    "INSERT INTO meal_report_historical_offers VALUES (?,?,?,?,?,?,?)",
+                    (draft_id, item.fact_id, offer.revision, offer.to_json(),
+                     "selected" if offer.selection_event_id else "offered",
+                     offer.selected_snapshot_id, offer.selection_event_id))
         for position, clarification in enumerate(clarifications):
             connection.execute(
                 """
                 INSERT INTO meal_report_draft_clarifications
                 (draft_id, clarification_position, reason, plan_item_id, food_text,
-                 quantity_text)
-                VALUES (?, ?, ?, ?, ?, ?)
+                 quantity_text, fact_key, dimension, candidate_keys_json)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     draft_id,
@@ -4476,6 +4768,7 @@ class DurableMealState:
                     clarification.plan_item_id,
                     clarification.food_text,
                     clarification.quantity_text,
+                    clarification.fact_key, clarification.dimension, json.dumps(clarification.candidate_keys),
                 ),
             )
 
@@ -4528,7 +4821,7 @@ class DurableMealState:
             SELECT intake_id, source_event_id, service_date, recorded_at, meal,
                    plan_id, plan_item_id, occurrence_id, nutrition_snapshot_id,
                    source_kind, source_value, content_signature, official_servings,
-                   quantity_source, original_reference_text, original_quantity_text
+                   quantity_source, original_reference_text, original_quantity_text, quantity_evidence_json
             FROM accepted_intake_entries WHERE source_event_id = ?
             ORDER BY item_position, intake_id
             """,
@@ -4558,6 +4851,7 @@ class DurableMealState:
             row["quantity_source"],  # type: ignore[arg-type]
             row["original_reference_text"],
             row["original_quantity_text"],
+            row["quantity_evidence_json"],
         )
 
     def _historical_food(
@@ -4715,6 +5009,7 @@ class DurableMealState:
                 dispatch.plan_id,
                 expected_status,
             )
+        self._require_delivery_claim(dispatch)
         connection = self._connection()
         try:
             with connection:
@@ -4723,6 +5018,7 @@ class DurableMealState:
             raise MealReportApplicationError("unable to update scheduled delivery") from exc
         if transitioned.rowcount != 1:
             raise MealReportApplicationError("scheduled delivery state changed concurrently")
+        self._forget_delivery_claim(dispatch)
         updated = self.load_scheduled_recommendation_dispatch(
             dispatch.service_date,
             dispatch.persisted_plan.plan.meal,
@@ -4879,6 +5175,7 @@ class DurableMealState:
                 dispatch.plan_id,
                 expected_status,
             )
+        self._require_delivery_claim(dispatch)
         connection = self._connection()
         try:
             with connection:
@@ -4887,6 +5184,7 @@ class DurableMealState:
             raise MealReportApplicationError("unable to update immediate request delivery") from exc
         if transitioned.rowcount != 1:
             raise MealReportApplicationError("immediate request delivery state changed concurrently")
+        self._forget_delivery_claim(dispatch)
         updated = self.load_immediate_meal_request_dispatch(dispatch.source_event_id)
         if updated is None:
             raise MealReportApplicationError("immediate request delivery disappeared after update")
@@ -4934,6 +5232,7 @@ class DurableMealState:
                 dispatch.plan_id,
                 expected_status,
             )
+        self._require_delivery_claim(dispatch)
         connection = self._connection()
         try:
             with connection:
@@ -4942,6 +5241,7 @@ class DurableMealState:
             raise MealReportApplicationError("unable to update replacement delivery") from exc
         if transitioned.rowcount != 1:
             raise MealReportApplicationError("replacement delivery state changed concurrently")
+        self._forget_delivery_claim(dispatch)
         updated = self.load_meal_recommendation_replacement_dispatch(
             dispatch.source_event_id
         )

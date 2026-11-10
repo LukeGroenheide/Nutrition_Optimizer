@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tests.catalog_plan_fixture import pin_fixture_plan
+
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from decimal import Decimal
@@ -54,6 +56,10 @@ from nutrition_optimizer.serving_presentation import (
     DEFAULT_PHELPS_PRESENTATION_CALIBRATIONS,
 )
 from tests.test_food_resolution import component, mapped, menu_day
+
+
+from tests.calibration_fixtures import install_synthetic_registry, SYNTHETIC_CALIBRATIONS
+DEFAULT_PHELPS_PRESENTATION_CALIBRATIONS = SYNTHETIC_CALIBRATIONS
 
 
 DAY = date(2026, 9, 3)
@@ -235,6 +241,9 @@ class _FixedPlanResolver:
 
 
 class ServingPresentationTests(unittest.TestCase):
+    def setUp(self):
+        install_synthetic_registry(self)
+
     def _calibration(self):
         calibration = DEFAULT_PHELPS_PRESENTATION_CALIBRATIONS.find(
             CALIBRATED_SOURCE,
@@ -454,11 +463,11 @@ class ServingPresentationTests(unittest.TestCase):
             original_food = resolver.resolve(FoodResolutionRequest("Pork", DAY, meal=2))
             assert isinstance(original_food, ResolvedFood)
             original = state.save_meal_plan(
-                MealPlan(
+                pin_fixture_plan(state, MealPlan(
                     DAY,
                     2,
                     (PlannedMealItem(original_food, Decimal("1"), "1 pork"),),
-                )
+                ))
             )
             replacement = MealRecommendationOrchestrator(catalog).prepare_replacement(
                 original,
@@ -513,6 +522,7 @@ class ServingPresentationTests(unittest.TestCase):
 
 class ServingPresentationConversationTests(unittest.TestCase):
     def setUp(self) -> None:
+        install_synthetic_registry(self)
         self.directory = TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.catalog = OfficialNutritionCatalog(Path(self.directory.name) / "nutrition.sqlite3")
@@ -539,7 +549,7 @@ class ServingPresentationConversationTests(unittest.TestCase):
         )
         assert isinstance(resolved, ResolvedFood)
         self.persisted_plan = self.state.save_meal_plan(
-            MealPlan(
+            pin_fixture_plan(self.state, MealPlan(
                 DAY,
                 2,
                 (
@@ -554,7 +564,7 @@ class ServingPresentationConversationTests(unittest.TestCase):
                             DEFAULT_PHELPS_PRESENTATION_CALIBRATIONS.calibrations[0]),
                     ),
                 ),
-            ),
+            )),
             plan_id="calibrated-lunch",
             created_at=OBSERVED_AT,
         )

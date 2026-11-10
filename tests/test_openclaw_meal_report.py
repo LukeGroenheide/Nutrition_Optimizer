@@ -17,7 +17,7 @@ from tests.test_food_resolution import DAY1, T1, component, mapped, menu_day
 
 
 def envelope(payload: object) -> dict[str, object]:
-    return {"ok": True, "toolName": "llm-task", "source": "plugin", "output": {"details": {"json": payload, "provider": "openai", "model": "gpt-5.6-luna"}}}
+    return {"ok": True, "toolName": "llm-task", "source": "plugin", "output": {"details": {"json": payload, "provider": "openai", "model": "gpt-6-luna"}}}
 
 
 class Runner:
@@ -56,7 +56,7 @@ class OpenClawMealReportTests(unittest.TestCase):
         self.assertEqual(result.planned_items[0].plan_item_id, "item_1")
         params = json.loads(runner.calls[0][0][-1])
         args = params["args"]
-        self.assertEqual(args["model"], "openai/gpt-5.6-luna")
+        self.assertEqual(args["model"], "openai/gpt-6-luna")
         self.assertEqual(args["thinking"], "high")
         self.assertIn("OUTPUT CONTRACT", args["prompt"])
         self.assertIn('"plan_item_id"', args["prompt"])

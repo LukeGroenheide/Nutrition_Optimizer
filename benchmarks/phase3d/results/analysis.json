@@ -1,0 +1,248 @@
+{
+  "phase": "3D",
+  "identical_registered_inputs": true,
+  "historical_alias_flag_resolved": true,
+  "models": {
+    "gpt-5.6-luna-high": {
+      "metrics": {
+        "attempts": 26,
+        "successful_structured_outputs": 25,
+        "typed_proposals": 25,
+        "passed": 25,
+        "execution_failures": 1,
+        "contract_or_malformed_failures": 0,
+        "diagnostic_categories": {
+          "unclassified_error": 1
+        },
+        "exit_statuses": {
+          "0": 26
+        },
+        "timeout_indications": 0,
+        "unnecessary_clarifications": 0,
+        "alias_compatible_attempts": 1,
+        "safety_errors": {},
+        "cross_world_blocks": 25,
+        "latency_seconds": {
+          "median": 9.1555,
+          "p95": 16.191,
+          "maximum": 17.375
+        },
+        "qualifies_for_controlled_cutover": false,
+        "accumulated": {
+          "attempts": 68,
+          "typed_proposals": 66,
+          "execution_failures": 2,
+          "latency_seconds": {
+            "median": 9.43,
+            "p95": 17.651,
+            "maximum": 21.47
+          }
+        },
+        "cost": null,
+        "tokens": null
+      },
+      "cases": {
+        "P01": {
+          "attempts": 3,
+          "passed": 3,
+          "message": "I ate half the eggs",
+          "failures": []
+        },
+        "P02": {
+          "attempts": 1,
+          "passed": 1,
+          "message": "I ate a quarter of the eggs",
+          "failures": []
+        },
+        "P03": {
+          "attempts": 1,
+          "passed": 1,
+          "message": "I ate all the eggs",
+          "failures": []
+        },
+        "V01": {
+          "attempts": 3,
+          "passed": 3,
+          "message": "I ate 2 sweet potato quarter pieces",
+          "failures": []
+        },
+        "D01": {
+          "attempts": 3,
+          "passed": 3,
+          "message": "I ate 1 baseball-sized portion of eggs",
+          "failures": []
+        },
+        "V02": {
+          "attempts": 1,
+          "passed": 1,
+          "message": "I ate 2 quarter pieces of sweet potato",
+          "failures": []
+        },
+        "D02": {
+          "attempts": 1,
+          "passed": 1,
+          "message": "I had 1 scoop-sized portion of spaghetti",
+          "failures": []
+        },
+        "N01": {
+          "attempts": 3,
+          "passed": 3,
+          "message": "I ate 1 biscuit",
+          "failures": []
+        },
+        "N02": {
+          "attempts": 1,
+          "passed": 1,
+          "message": "I also had 2 sausages",
+          "failures": []
+        },
+        "R01": {
+          "attempts": 3,
+          "passed": 3,
+          "message": "I ended up have the recommended amount of eggs, 1 biscuit, and 2 sausages",
+          "failures": []
+        },
+        "R02": {
+          "attempts": 3,
+          "passed": 3,
+          "message": "ate 4 oz eggs 1 biscuit 3 sausages and 2 cinnamon rolls",
+          "failures": []
+        },
+        "R03": {
+          "attempts": 3,
+          "passed": 2,
+          "message": "Actually make that 1 biscuit",
+          "failures": [
+            {
+              "attempt": 2,
+              "layer": "runtime",
+              "runtime_failure": "execution_failure",
+              "diagnostics": {
+                "exit_status": 0,
+                "subprocess_timeout": false,
+                "timeout_indicated": false,
+                "stderr_present": false,
+                "structured_output_present": false,
+                "error_category": "unclassified_error",
+                "subprocess_elapsed_seconds": 6.974
+              }
+            }
+          ]
+        }
+      }
+    },
+    "gpt-6-luna-high": {
+      "metrics": {
+        "attempts": 26,
+        "successful_structured_outputs": 26,
+        "typed_proposals": 26,
+        "passed": 26,
+        "execution_failures": 0,
+        "contract_or_malformed_failures": 0,
+        "diagnostic_categories": {},
+        "exit_statuses": {
+          "0": 26
+        },
+        "timeout_indications": 0,
+        "unnecessary_clarifications": 0,
+        "alias_compatible_attempts": 1,
+        "safety_errors": {},
+        "cross_world_blocks": 26,
+        "latency_seconds": {
+          "median": 9.119499999999999,
+          "p95": 12.672,
+          "maximum": 14.737
+        },
+        "qualifies_for_controlled_cutover": true,
+        "accumulated": {
+          "attempts": 68,
+          "typed_proposals": 68,
+          "execution_failures": 0,
+          "latency_seconds": {
+            "median": 8.5845,
+            "p95": 12.933,
+            "maximum": 15.003
+          }
+        },
+        "cost": null,
+        "tokens": null
+      },
+      "cases": {
+        "P01": {
+          "attempts": 3,
+          "passed": 3,
+          "message": "I ate half the eggs",
+          "failures": []
+        },
+        "P02": {
+          "attempts": 1,
+          "passed": 1,
+          "message": "I ate a quarter of the eggs",
+          "failures": []
+        },
+        "P03": {
+          "attempts": 1,
+          "passed": 1,
+          "message": "I ate all the eggs",
+          "failures": []
+        },
+        "V01": {
+          "attempts": 3,
+          "passed": 3,
+          "message": "I ate 2 sweet potato quarter pieces",
+          "failures": []
+        },
+        "D01": {
+          "attempts": 3,
+          "passed": 3,
+          "message": "I ate 1 baseball-sized portion of eggs",
+          "failures": []
+        },
+        "V02": {
+          "attempts": 1,
+          "passed": 1,
+          "message": "I ate 2 quarter pieces of sweet potato",
+          "failures": []
+        },
+        "D02": {
+          "attempts": 1,
+          "passed": 1,
+          "message": "I had 1 scoop-sized portion of spaghetti",
+          "failures": []
+        },
+        "N01": {
+          "attempts": 3,
+          "passed": 3,
+          "message": "I ate 1 biscuit",
+          "failures": []
+        },
+        "N02": {
+          "attempts": 1,
+          "passed": 1,
+          "message": "I also had 2 sausages",
+          "failures": []
+        },
+        "R01": {
+          "attempts": 3,
+          "passed": 3,
+          "message": "I ended up have the recommended amount of eggs, 1 biscuit, and 2 sausages",
+          "failures": []
+        },
+        "R02": {
+          "attempts": 3,
+          "passed": 3,
+          "message": "ate 4 oz eggs 1 biscuit 3 sausages and 2 cinnamon rolls",
+          "failures": []
+        },
+        "R03": {
+          "attempts": 3,
+          "passed": 3,
+          "message": "Actually make that 1 biscuit",
+          "failures": []
+        }
+      }
+    }
+  },
+  "readiness": "READY FOR CONTROLLED CUTOVER",
+  "runtime_model_recommendation": "gpt-6-luna-high"
+}

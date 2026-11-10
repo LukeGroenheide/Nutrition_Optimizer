@@ -16,8 +16,10 @@ import logging
 from types import MappingProxyType
 from typing import Literal, Protocol
 
+from .earlier_meals import EarlierMealUnresolvedError
+from .recommendation_delivery import definitely_not_accepted
+
 from .application import (
-    MealRecommendationPreparationError,
     MealRecommendationRequestedFoodError,
     MealRecommendationUnavailableError,
     PreparedMealRecommendation,
@@ -35,6 +37,8 @@ from .durable_state import (
     ScheduledRecommendationPlanConflictError,
     StaleMealPlanRetirement,
 )
+from .fdmealplanner.catalog import CatalogGenerationConflict
+from .recommendation_recovery import ScheduledRecommendationRecovery, recovery_instant_microseconds
 from .meal_identity import MealSlot, canonical_meal_id, require_meal_slot
 from .nutrition import DailyTargets
 from .phelps_service_calendar import (
@@ -238,6 +242,8 @@ class RecommendationSchedulerRunResult:
     local_now: datetime
     stale_retirement: StaleMealPlanRetirement
     decisions: tuple[RecommendationDispatchResult, ...]
+    unresolved_recoveries: tuple[ScheduledRecommendationRecovery, ...] = ()
+    daily_summary_results: tuple[dict, ...] = ()
 
     def __post_init__(self) -> None:
         _local_datetime(self.local_now)
@@ -252,7 +258,7 @@ class RecommendationSchedulerRunResult:
     def has_retryable_failure(self) -> bool:
         """Return whether the next periodic invocation should try again."""
 
-        return any(
+        return any(r['outcome']=='delivery_failed' for r in self.daily_summary_results) or any(row.status == 'pending' for row in self.unresolved_recoveries) or any(
             decision.outcome
             in {"delivery_failed", "target_loading_failed", "preparation_failed"}
             for decision in self.decisions
@@ -262,7 +268,7 @@ class RecommendationSchedulerRunResult:
     def has_operational_failure(self) -> bool:
         """Return whether a one-shot runner should surface an operator failure."""
 
-        return self.has_retryable_failure or any(
+        return any(r['outcome']=='delivery_state_unknown' for r in self.daily_summary_results) or bool(self.unresolved_recoveries) or self.has_retryable_failure or any(
             decision.outcome == "delivery_state_unknown" for decision in self.decisions
         )
 
@@ -303,6 +309,7 @@ class RecommendationSchedulerStatus:
 
     local_now: datetime
     items: tuple[RecommendationSchedulerStatusItem, ...]
+    unresolved_recoveries: tuple[ScheduledRecommendationRecovery, ...] = ()
 
     def __post_init__(self) -> None:
         _local_datetime(self.local_now)
@@ -369,6 +376,7 @@ class RecommendationScheduler:
         chat_guid: str | None = None,
         is_known_delivery_failure: Callable[[BaseException], bool] | None = None,
         logger: logging.Logger | None = None,
+        daily_summary_dispatcher=None,
     ) -> None:
         if not isinstance(state, DurableMealState):
             raise TypeError("state must be a DurableMealState")
@@ -391,6 +399,7 @@ class RecommendationScheduler:
         if is_known_delivery_failure is not None and not callable(is_known_delivery_failure):
             raise TypeError("is_known_delivery_failure must be callable")
         self._state = state
+        self._daily_summary_dispatcher = daily_summary_dispatcher
         self._schedule = schedule or DEFAULT_RECOMMENDATION_DISPATCH_SCHEDULE
         self._service_calendar = service_calendar
         self._clock = clock or DEFAULT_NUTRITION_APPLICATION_CLOCK
@@ -399,7 +408,7 @@ class RecommendationScheduler:
         self._outbound_sender = outbound_sender
         self._chat_guid = chat_guid
         self._is_known_delivery_failure = (
-            is_known_delivery_failure or _default_known_delivery_failure
+            is_known_delivery_failure or definitely_not_accepted
         )
         self._logger = logger or _LOGGER
 
@@ -436,7 +445,7 @@ class RecommendationScheduler:
                     active_plan_id=None if active_plan is None else active_plan.plan_id,
                 )
             )
-        return RecommendationSchedulerStatus(local_now, tuple(items))
+        return RecommendationSchedulerStatus(local_now, tuple(items), self._state.unresolved_scheduled_recoveries())
 
     def run_once(self) -> RecommendationSchedulerRunResult:
         """Perform one bounded scheduler evaluation and at most one send per meal."""
@@ -449,11 +458,16 @@ class RecommendationScheduler:
             evaluated_at=local_now,
         )
         self._state.retire_stale_pending_meal_requests(service_date)
+        self._state.expire_scheduled_recoveries(local_now)
         decisions = tuple(
             self._dispatch_opportunity(service_date, opportunity, local_now)
             for opportunity in self._schedule.opportunities_for(service_date)
         )
-        return RecommendationSchedulerRunResult(local_now, stale_retirement, decisions)
+        self._state.expire_scheduled_recoveries(self._clock.now())
+        return RecommendationSchedulerRunResult(
+            local_now, stale_retirement, decisions, self._state.unresolved_scheduled_recoveries(),
+            self._daily_summary_dispatcher.run_once() if self._daily_summary_dispatcher else ()
+        )
 
     def _require_dispatch_dependencies(self) -> None:
         if self._recommendation_preparer is None:
@@ -479,10 +493,16 @@ class RecommendationScheduler:
             if terminal is not None:
                 return terminal
 
+        recovery = self._state.load_scheduled_recovery(service_date, opportunity.meal_slot)
+        if recovery is not None and recovery.status == 'exhausted':
+            if dispatch is not None and dispatch.status == 'pending_delivery':
+                dispatch = self._state.expire_scheduled_recommendation_dispatch(dispatch, expired_at=local_now)
+            return self._result(opportunity, 'unavailable', dispatch,
+                                diagnostic_reason='generation_recovery_exhausted')
         timing = self._schedule.timing_at(service_date, opportunity, local_now)
         if timing == "not_due":
             return self._result(opportunity, "not_due", dispatch)
-        if timing == "too_late":
+        if timing == "too_late" and not self._within_recovery(service_date, opportunity, local_now):
             if dispatch is not None and dispatch.status == "pending_delivery":
                 dispatch = self._state.expire_scheduled_recommendation_dispatch(
                     dispatch,
@@ -496,6 +516,8 @@ class RecommendationScheduler:
             opportunity.meal_id,
             local_now,
         ):
+            self._state.update_scheduled_recovery(service_date, opportunity.meal_slot,
+                status='exhausted', reason='phelps_service_unavailable')
             return self._result(
                 opportunity,
                 "unavailable",
@@ -510,6 +532,8 @@ class RecommendationScheduler:
                 meal_slot=opportunity.meal_slot,
             )
             if active_plan is not None:
+                self._state.update_scheduled_recovery(service_date, opportunity.meal_slot,
+                    status='superseded', reason='manual_plan_conflict')
                 return RecommendationDispatchResult(
                     opportunity,
                     "manual_plan_conflict",
@@ -529,6 +553,9 @@ class RecommendationScheduler:
                 pending_request=pending_request,
             )
             if preparation_result is not None:
+                self._state.update_scheduled_recovery(service_date, opportunity.meal_slot,
+                    reason=preparation_result.diagnostic_reason or preparation_result.outcome,
+                    status='superseded' if preparation_result.outcome == 'manual_plan_conflict' else None)
                 return preparation_result
             assert dispatch is not None
 
@@ -539,7 +566,52 @@ class RecommendationScheduler:
                     expired_at=local_now,
                 )
             return self._result(opportunity, "expired", dispatch)
+        # Slow optimization/rendering must not carry an earlier wall clock
+        # past closure or the allowed delivery/recovery window.
+        now = self._clock.now()
+        if not self._delivery_eligible(service_date, opportunity, now):
+            if dispatch.status == 'pending_delivery':
+                dispatch = self._state.expire_scheduled_recommendation_dispatch(dispatch, expired_at=now)
+            self._state.update_scheduled_recovery(service_date, opportunity.meal_slot,
+                status='exhausted', reason='delivery_eligibility_expired')
+            return self._result(opportunity, 'expired', dispatch, diagnostic_reason='delivery_eligibility_expired')
         return self._send_pending_dispatch(opportunity, dispatch)
+
+    def _delivery_eligible(self, service_date, opportunity, now):
+        recovery = self._state.load_scheduled_recovery(service_date, opportunity.meal_slot)
+        if not self._service_calendar.is_meal_context_eligible_at(service_date, opportunity.meal_id, now):
+            return False
+        timing = self._schedule.timing_at(service_date, opportunity, now)
+        if recovery is not None:
+            # A recorded deadline also governs ordinary catch-up: preparation
+            # or a claim may cross an earlier service/next-slot boundary.
+            return timing != 'not_due' and self._within_recovery(service_date, opportunity, now)
+        return timing == 'due'
+
+    def _within_recovery(self, service_date, opportunity, instant):
+        recovery = self._state.load_scheduled_recovery(service_date, opportunity.meal_slot)
+        return (recovery is not None and recovery.status in ('pending', 'prepared')
+                and _local_datetime(instant).date() == service_date
+                and recovery_instant_microseconds(instant) < recovery_instant_microseconds(recovery.retry_until))
+
+    def _recovery_deadline(self, service_date, opportunity, failed_at):
+        # Keep the ordinary schedule. Only an observed generation conflict may
+        # use 15 extra minutes, capped by actual service and the next product slot.
+        deadline = datetime.combine(service_date, opportunity.activation_time,
+                                    tzinfo=NUTRITION_APPLICATION_TIMEZONE) + self._schedule.catch_up_window + timedelta(minutes=15)
+        windows = self._service_calendar.windows_for(service_date)
+        specific = tuple(w for w in windows if w.meal_id == opportunity.meal_id)
+        applicable = specific or tuple(w for w in windows if w.meal_id is None)
+        active = tuple(w for w in applicable if w.contains(failed_at))
+        deadline = min(deadline,
+                       max((w.ends_at for w in active), key=recovery_instant_microseconds) if active else failed_at,
+                       key=recovery_instant_microseconds)
+        for other in self._schedule.opportunities_for(service_date):
+            if other.activation_time > opportunity.activation_time:
+                deadline = min(deadline, datetime.combine(service_date, other.activation_time,
+                                                         tzinfo=NUTRITION_APPLICATION_TIMEZONE),
+                               key=recovery_instant_microseconds)
+        return deadline
 
     def _prepare_dispatch(
         self,
@@ -548,7 +620,7 @@ class RecommendationScheduler:
         *,
         pending_request: PendingMealRequest | None = None,
     ) -> tuple[ScheduledRecommendationDispatch | None, RecommendationDispatchResult | None]:
-        """Prepare exactly once, leaving errors unpersisted and classified."""
+        """Prepare once; generation failures retain a bounded durable retry."""
 
         assert self._target_loader is not None
         assert self._recommendation_preparer is not None
@@ -580,6 +652,12 @@ class RecommendationScheduler:
                 prepared = prepare_pending(pending_request, supplied_targets)
             if not isinstance(prepared, PreparedMealRecommendation):
                 raise TypeError("recommendation_preparer returned invalid output")
+        except EarlierMealUnresolvedError as error:
+            from .earlier_meals import request_resolution
+            outcome=request_resolution(self._state,self._outbound_sender,self._chat_guid,
+                service_date,opportunity.meal_slot,str(error),self._clock.now())
+            return None, RecommendationDispatchResult(opportunity,outcome,
+                diagnostic_reason='earlier_meal_unresolved')
         except ScheduledRecommendationAlreadyExistsError:
             dispatch = self._state.load_scheduled_recommendation_dispatch(
                 service_date, opportunity.meal_id, meal_slot=opportunity.meal_slot
@@ -623,12 +701,21 @@ class RecommendationScheduler:
                 "unavailable",
                 diagnostic_reason=reason,
             )
-        except MealRecommendationPreparationError as exc:
-            self._logger.warning("Scheduled recommendation preparation failed (%s)", type(exc).__name__)
-            return None, RecommendationDispatchResult(opportunity, "preparation_failed")
         except Exception as exc:
-            self._logger.warning("Scheduled recommendation preparation failed (%s)", type(exc).__name__)
-            return None, RecommendationDispatchResult(opportunity, "preparation_failed")
+            reason = None
+            cause = exc
+            while cause is not None:
+                if isinstance(cause, CatalogGenerationConflict):
+                    failed_at = self._clock.now()
+                    self._state.record_generation_conflict(service_date, opportunity.meal_id,
+                        opportunity.meal_slot, failed_at=failed_at,
+                        retry_until=self._recovery_deadline(service_date, opportunity, failed_at))
+                    reason = 'catalog_generation_conflict'
+                    break
+                cause = cause.__cause__
+            self._logger.warning("Scheduled recommendation preparation failed (%s, %s)",
+                                 type(exc).__name__, reason or 'preparation_failed')
+            return None, RecommendationDispatchResult(opportunity, "preparation_failed", diagnostic_reason=reason)
         dispatch = self._state.load_scheduled_recommendation_dispatch(
             service_date,
             opportunity.meal_id,
@@ -661,6 +748,15 @@ class RecommendationScheduler:
                 return terminal
             return self._result(opportunity, "pending_delivery", refreshed)
 
+        # Acquiring the SQL delivery claim can wait for a refresh writer.
+        # This process owns the claim, and has not handed anything to transport.
+        now = self._clock.now()
+        if not self._delivery_eligible(dispatch.service_date, opportunity, now):
+            expired = self._state.expire_scheduled_recommendation_dispatch(
+                dispatch, expired_at=now, claimed_not_sent=True)
+            self._state.update_scheduled_recovery(dispatch.service_date, opportunity.meal_slot,
+                status='exhausted', reason='delivery_eligibility_expired')
+            return self._result(opportunity, 'expired', expired, diagnostic_reason='delivery_eligibility_expired')
         assert self._outbound_sender is not None
         assert self._chat_guid is not None
         message = format_meal_message(dispatch.persisted_plan.plan)
@@ -791,17 +887,6 @@ def _local_datetime(instant: object) -> datetime:
     if not isinstance(instant, datetime) or instant.tzinfo is None or instant.utcoffset() is None:
         raise ValueError("instant must be timezone-aware")
     return instant.astimezone(NUTRITION_APPLICATION_TIMEZONE)
-
-
-def _default_known_delivery_failure(exc: BaseException) -> bool:
-    """Treat injected/test sender errors as known failures by default.
-
-    The production composition supplies a narrower predicate for its concrete
-    HTTP transport, where a lost connection has an objectively uncertain remote
-    outcome.
-    """
-
-    return True
 
 
 DEFAULT_RECOMMENDATION_DISPATCH_SCHEDULE = RecommendationDispatchSchedule()

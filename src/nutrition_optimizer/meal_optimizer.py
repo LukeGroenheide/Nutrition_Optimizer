@@ -8,12 +8,14 @@ while continuous foods use the configured serving grid.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 from decimal import Decimal
+from fractions import Fraction
 from typing import Iterable, Literal, Protocol
 
-from .fdmealplanner.catalog import FDMenuOccurrence
+from .fdmealplanner.catalog import FDMenuOccurrence, MealCatalogSelection
+from .fdmealplanner.meal_coverage import MealCatalogGeneration
 from .meal_request import RequestedMealFood
 from .meal_identity import canonical_meal_name, meal_identity_matches
 from .nutrition import (
@@ -31,8 +33,9 @@ from .physical_quantity import (
     PhysicalRecommendedQuantity,
     classify_serving_unit,
     physical_quantity_for,
-    serving_multipliers_for_physical_counts,
+    exact_serving_ratios_for_physical_counts,
 )
+from .quantity_units import authoritative_decimal
 from .personal_foods import is_biscuit_parent, is_personally_excluded
 
 __all__ = [
@@ -179,18 +182,22 @@ class MealOptimizationPolicy:
 
     def serving_multipliers_for(self, serving: Serving) -> tuple[Decimal, ...]:
         """Return a physically safe official-serving grid for one definition."""
+        return tuple(authoritative_decimal(value) for value in self.exact_serving_multipliers_for(serving))
+
+    def exact_serving_multipliers_for(self, serving: Serving) -> tuple[Fraction, ...]:
+        """Retain source-count ratios before the nutrition scoring boundary."""
 
         if not isinstance(serving, Serving):
             raise TypeError("serving must be a Serving")
         category = classify_serving_unit(serving.unit)
         if category == "discrete_count":
-            return serving_multipliers_for_physical_counts(
+            return exact_serving_ratios_for_physical_counts(
                 serving,
                 self.minimum_servings,
                 self.maximum_servings_per_food,
             )
         if category == "continuous":
-            return self.serving_multipliers()
+            return tuple(Fraction(value) for value in self.serving_multipliers())
         # An unfamiliar provider unit has no safe physical interpretation.
         return ()
 
@@ -202,6 +209,7 @@ class RecommendedMealItem:
     occurrence: FDMenuOccurrence
     record: NutritionRecord
     official_servings: Decimal
+    exact_official_servings: Fraction | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.occurrence, FDMenuOccurrence):
@@ -211,6 +219,12 @@ class RecommendedMealItem:
         if self.occurrence.nutrition_record != self.record:
             raise ValueError("record must be the occurrence's exact nutrition snapshot")
         _positive_decimal(self.official_servings, "official_servings")
+        if self.exact_official_servings is not None and (
+            not isinstance(self.exact_official_servings, Fraction)
+            or self.exact_official_servings <= 0
+            or authoritative_decimal(self.exact_official_servings) != self.official_servings
+        ):
+            raise ValueError('exact recommendation ratio disagrees with its Decimal boundary')
         # Enforce the physical invariant at the optimizer-item boundary. A
         # three-each serving cannot be represented by an arbitrary .75
         # multiplier because that would mean 2.25 physical items.
@@ -271,6 +285,7 @@ class MealRecommendation:
     projected_balance: DailyBalance
     objective_score: Decimal
     diagnostics: MealOptimizationDiagnostics
+    catalog_generation: MealCatalogGeneration | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.service_date, date) or isinstance(self.service_date, datetime):
@@ -328,6 +343,7 @@ class LocalMealOptimizer:
         policy: MealOptimizationPolicy | None = None,
         excluded_source_identities: Iterable[tuple[str, str]] = (),
         required_foods: Iterable[RequestedMealFood] = (),
+        selection: MealCatalogSelection | None = None,
     ) -> MealRecommendation:
         """Optimize the current menu with Luke's narrow personal food policy.
 
@@ -344,7 +360,15 @@ class LocalMealOptimizer:
         quantity.  It is deliberately not a user preference profile.
         """
 
-        official = self._catalog.list_current_meal_occurrences(service_date, meal=meal)
+        if selection is None and hasattr(self._catalog, 'select_current_meal'):
+            selection = self._catalog.select_current_meal(service_date, meal)
+        if selection is not None and selection.generation is not None:
+            from .meal_identity import canonical_meal_id
+            if (selection.generation.service_date != service_date
+                or selection.generation.meal_period_id != canonical_meal_id(meal)):
+                raise ValueError('selection does not belong to requested meal')
+        official = (selection.occurrences if selection is not None
+                    else self._catalog.list_current_meal_occurrences(service_date, meal=meal))
         personal_biscuit = getattr(self._catalog, "ensure_personal_biscuit_occurrence", None)
         occurrences_list: list[FDMenuOccurrence] = []
         biscuit_added = False
@@ -368,7 +392,7 @@ class LocalMealOptimizer:
                 for occurrence in occurrences
                 if _occurrence_source_identity(occurrence) not in excluded
             )
-        return optimize_meal(
+        recommendation = optimize_meal(
             service_date,
             meal,
             targets,
@@ -377,6 +401,7 @@ class LocalMealOptimizer:
             policy=policy,
             required_foods=required,
         )
+        return replace(recommendation, catalog_generation=selection.generation) if selection is not None else recommendation
 
 
 def _normalize_excluded_source_identities(
@@ -547,12 +572,13 @@ def optimize_meal(
             stop_index = next_index + 1 if next_index < len(required_keys) else len(candidates)
             for candidate_index in range(next_index, stop_index):
                 occurrence = candidates[candidate_index]
-                multipliers = active_policy.serving_multipliers_for(
+                multipliers = active_policy.exact_serving_multipliers_for(
                     occurrence.nutrition_record.serving
                 )
-                for servings in multipliers:
+                for exact_servings in multipliers:
+                    servings = authoritative_decimal(exact_servings)
                     item = RecommendedMealItem(
-                        occurrence, occurrence.nutrition_record, servings
+                        occurrence, occurrence.nutrition_record, servings, exact_servings
                     )
                     meal_nutrition = add_nutrients(
                         state.meal_nutrition,

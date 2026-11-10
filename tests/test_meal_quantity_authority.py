@@ -1,3 +1,6 @@
+
+from tests.catalog_plan_fixture import pin_fixture_plan
+from tests.calibration_fixtures import calibration_for
 """Phase 2A authority checks using isolated catalogs and fixed semantic output."""
 from dataclasses import replace
 from decimal import Decimal
@@ -42,7 +45,7 @@ class MealQuantityAuthorityTests(unittest.TestCase):
             ('Baked Sweet Potatoes', '2', '8 sweet potato quarter pieces'),
         ):
             resolved = resolver.resolve(FoodResolutionRequest(name, DAY, meal=2))
-            calibration = DEFAULT_PHELPS_PRESENTATION_CALIBRATIONS.find(resolved.source_identifier, resolved.nutrition_record.serving)
+            calibration = calibration_for(resolved)
             binding = (freeze_presentation(resolved, Decimal(amount), display,
                 PresentationKind.REVERSIBLE_CALIBRATED, calibration) if calibration else None)
             items.append(PlannedMealItem(resolved, Decimal(amount), display, presentation_binding=binding))
@@ -206,7 +209,7 @@ class MealQuantityAuthorityTests(unittest.TestCase):
         self.assertEqual([r.plan_item for r in result.skipped_items], [self.plan.items[0]])
 
     def test_attestation_commits_exact_quantity_through_conversation(self):
-        self.state.save_meal_plan(self.plan)
+        self.state.save_meal_plan(pin_fixture_plan(self.state, self.plan))
         text = 'I ate all of the spaghetti you told me to eat'
         conversation = MealReportConversationOrchestrator(self.state, MealReportReconciler(
             ScriptedInterpreter({text: semantic(planned=[eaten('item_1', text)])}),
@@ -220,7 +223,7 @@ class MealQuantityAuthorityTests(unittest.TestCase):
         self.assertEqual(entries[0].official_servings, Decimal('1.75'))
 
     def test_none_commits_skipped_fact_without_intake(self):
-        self.state.save_meal_plan(self.plan)
+        self.state.save_meal_plan(pin_fixture_plan(self.state, self.plan))
         text = 'I ate none of the spaghetti'
         conversation = MealReportConversationOrchestrator(self.state, MealReportReconciler(
             ScriptedInterpreter({text: semantic(planned=[skipped('item_1', text)])}),
@@ -251,7 +254,7 @@ class MealQuantityAuthorityTests(unittest.TestCase):
                 self.assertEqual(result.eaten_items[0].quantity_source, 'explicit_deterministic')
 
     def test_visual_literal_survives_restart_and_duplicate_without_intake(self):
-        self.state.save_meal_plan(self.plan)
+        self.state.save_meal_plan(pin_fixture_plan(self.state, self.plan))
         for index, (relation, reference) in enumerate((
             ('as_recommended', '1 scoop spaghetti'),
             ('as_recommended', 'spaghetti'),

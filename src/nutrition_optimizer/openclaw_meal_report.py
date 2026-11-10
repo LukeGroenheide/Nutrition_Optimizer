@@ -41,7 +41,7 @@ from .openclaw_semantic import (
     OpenClawSemanticResponseError,
     OpenClawSemanticStructuredOutputError,
     OpenClawSemanticTimeoutError,
-    _OpenClawStructuredTaskInvoker,
+    _OpenClawStructuredTaskInvoker, RuntimeProfile,
 )
 
 
@@ -82,11 +82,12 @@ class OpenClawMealReportInterpreter:
         executable_path: str = DEFAULT_OPENCLAW_PATH,
         *,
         runner: _CommandRunner | None = None,
+        runtime_profile: RuntimeProfile | None = None,
         subprocess_timeout_seconds: float = DEFAULT_OPENCLAW_SUBPROCESS_TIMEOUT_SECONDS,
     ) -> None:
         self._task = _OpenClawStructuredTaskInvoker(
             executable_path,
-            runner=runner,
+            runner=runner, runtime_profile=runtime_profile,
             subprocess_timeout_seconds=subprocess_timeout_seconds,
         )
         self.executable_path = self._task.executable_path
@@ -104,7 +105,7 @@ class OpenClawMealReportInterpreter:
         runner: _CommandRunner | None = None,
     ) -> "OpenClawMealReportInterpreter":
         environment = os.environ if environ is None else environ
-        return cls(environment.get(OPENCLAW_PATH_ENV_VAR, DEFAULT_OPENCLAW_PATH), runner=runner)
+        return cls(environment.get(OPENCLAW_PATH_ENV_VAR, DEFAULT_OPENCLAW_PATH), runner=runner, runtime_profile=RuntimeProfile.from_env(environment))
 
     def ensure_executable_available(self) -> None:
         self._task.ensure_executable_available()
@@ -166,22 +167,30 @@ class OpenClawMealReportInterpreter:
                 "OpenClaw meal request returned invalid output"
             ) from None
 
+    def interpret_report_routing_with_context(self, user_text: str, clarification_context: Mapping[str, object]) -> MealReportRoutingSemanticResult:
+        return self.interpret_report_routing(user_text, clarification_context=clarification_context)
+
     def interpret_report_routing(
         self,
         user_text: str,
+        *, clarification_context: Mapping[str, object] | None = None,
     ) -> MealReportRoutingSemanticResult:
         """Recognize explicit report scope without selecting or exposing a plan."""
 
         if not isinstance(user_text, str) or not user_text.strip():
             raise OpenClawMealReportError("meal report routing text must be non-empty")
         input_text = json.dumps(
-            {"user_message": user_text},
-            ensure_ascii=False,
-            separators=(",", ":"),
+            {"user_message": user_text, **({"pending_clarification": dict(clarification_context)} if clarification_context is not None else {})},
+            ensure_ascii=False, separators=(",", ":"),
         )
         try:
             payload = self._task.invoke(
-                prompt=OPENCLAW_MEAL_REPORT_ROUTING_PROMPT,
+                prompt=OPENCLAW_MEAL_REPORT_ROUTING_PROMPT + (
+                    " A pending food-preparation clarification is supplied. Short preparation answers "
+                    "such as steamed, garlic, the lemon one, and I don't know are report_or_clarification "
+                    "when they answer that question. Requests and location questions remain other_or_unclear. "
+                    "Do not choose a food or quantity." if clarification_context is not None else ""
+                ),
                 input_text=input_text,
                 schema=MEAL_REPORT_ROUTING_STRUCTURED_SCHEMA,
             )

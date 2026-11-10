@@ -1,6 +1,9 @@
 """Offline regression coverage for user-initiated one-meal requests."""
 
 from __future__ import annotations
+from unittest.mock import patch
+
+from tests.catalog_plan_fixture import pin_fixture_plan
 
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta, timezone
@@ -203,7 +206,7 @@ class UserMealRequestTests(unittest.TestCase):
 
     def _save_active_dinner_plan(self):
         return self.state.save_meal_plan(
-            MealPlan(
+            pin_fixture_plan(self.state, MealPlan(
                 DAY,
                 3,
                 (
@@ -211,7 +214,7 @@ class UserMealRequestTests(unittest.TestCase):
                     PlannedMealItem(self._resolved("Rice"), Decimal("1"), "one rice serving"),
                     PlannedMealItem(self._resolved("Vegetables"), Decimal("1"), "one vegetable serving"),
                 ),
-            )
+            ))
         )
 
     def _active_conversation(
@@ -774,6 +777,8 @@ class UserMealRequestTests(unittest.TestCase):
         self.assertEqual(interpreter.calls, [request_text])
         self.assertEqual(self._application_and_intake_counts(), (0, 0))
 
+    # Retained legacy-state/transport regression; new meal-resolution policy is tested separately.
+    @patch('nutrition_optimizer.earlier_meals.require_resolved',new=lambda *args: None)
     def test_delivered_immediate_replacement_survives_a_different_scheduled_slot(self) -> None:
         self.catalog.synchronize_fd_refresh(
             mapped(

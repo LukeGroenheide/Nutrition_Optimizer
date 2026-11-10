@@ -29,7 +29,7 @@ from ..recommendation_scheduler import (
     RecommendationSchedulerStatus,
 )
 from .application import ApplicationMessagingConfig, CHAT_GUID_ENV_VAR
-from .bluebubbles import BlueBubblesAPIError, BlueBubblesClient
+from .bluebubbles import BlueBubblesClient
 
 
 __all__ = [
@@ -60,30 +60,32 @@ def run_production_scheduler_once(
     client = BlueBubblesClient.from_env(environ)
     application_clock = clock or DEFAULT_NUTRITION_APPLICATION_CLOCK
     with OfficialNutritionCatalog(catalog_path) as catalog:
-        # This is the same presentation composition used by the existing
-        # manual delivery command.  The OpenClaw renderer never controls food
-        # identity, quantities, nutrition, lifecycle, or dispatch state.
-        renderer = RecommendedPortionRenderer(OpenClawRecommendedPortionRenderer.from_env(environ))
-        scheduler = RecommendationScheduler(
-            DurableMealState(catalog),
-            clock=application_clock,
-            service_calendar=DEFAULT_PHELPS_SERVICE_CALENDAR,
-            recommendation_preparer=MealRecommendationOrchestrator(
-                catalog,
-                renderer,
-                service_calendar=DEFAULT_PHELPS_SERVICE_CALENDAR,
-                clock=application_clock,
-            ),
-            target_loader=lambda: load_production_daily_targets(environ),
-            outbound_sender=client,
-            chat_guid=chat_guid,
-            # A non-2xx response is a known failed hand-off and can retry the
-            # same immutable plan.  A network interruption is deliberately
-            # left as ``sending`` because the remote outcome is unknowable;
-            # automatic retry would risk a second iMessage.
-            is_known_delivery_failure=lambda exc: isinstance(exc, BlueBubblesAPIError),
-        )
-        return scheduler.run_once()
+        return compose_scheduler(catalog, client, environ=environ, clock=application_clock).run_once()
+
+
+def compose_scheduler(catalog, outbound_sender, *, environ=None, clock=None, task_runner=None):
+    """Shared dependency wiring for production and isolated transport adapters."""
+    config = ApplicationMessagingConfig.from_env(environ)
+    if config.expected_chat_guid is None:
+        raise ValueError(f"{CHAT_GUID_ENV_VAR} must be set for outbound delivery")
+    application_clock = clock or DEFAULT_NUTRITION_APPLICATION_CLOCK
+    renderer = RecommendedPortionRenderer(
+        OpenClawRecommendedPortionRenderer.from_env(environ, runner=task_runner)).with_cache(catalog._connection)
+    from ..daily_summary import DailySummaryDispatcher
+    state = DurableMealState(catalog, clock=application_clock)
+    return RecommendationScheduler(
+        state,
+        daily_summary_dispatcher=DailySummaryDispatcher(state,outbound_sender,config.expected_chat_guid,
+            application_clock,lambda: load_production_daily_targets(environ)),
+        clock=application_clock,
+        service_calendar=DEFAULT_PHELPS_SERVICE_CALENDAR,
+        recommendation_preparer=MealRecommendationOrchestrator(
+            catalog, renderer, service_calendar=DEFAULT_PHELPS_SERVICE_CALENDAR,
+            clock=application_clock),
+        target_loader=lambda: load_production_daily_targets(environ),
+        outbound_sender=outbound_sender,
+        chat_guid=config.expected_chat_guid,
+    )
 
 
 def scheduler_status(
@@ -147,6 +149,14 @@ def _print_status(status: RecommendationSchedulerStatus) -> None:
             flush=True,
         )
 
+    _print_recoveries(status.unresolved_recoveries)
+
+def _print_recoveries(rows):
+    for row in rows:
+        print(f"Recovery {row.service_date} {row.meal_slot}: {row.status}; "
+              f"reason={row.reason}; retry_until={row.retry_until.isoformat()}; "
+              f"conflicts={row.conflict_count}", flush=True)
+
 
 def _print_run_result(result: RecommendationSchedulerRunResult) -> None:
     print(f"Detroit now: {result.local_now.isoformat()}", flush=True)
@@ -171,6 +181,11 @@ def _print_run_result(result: RecommendationSchedulerRunResult) -> None:
             f"{decision.outcome}{reason}{plan}{dispatch}",
             flush=True,
         )
+
+    for summary in result.daily_summary_results:
+        label = 'Dinner shake reminder' if summary.get('kind')=='dinner_shake_reminder' else 'Daily summary'
+        print(f"{label} {summary['local_date']}: {summary['outcome']}", flush=True)
+    _print_recoveries(result.unresolved_recoveries)
 
 
 if __name__ == "__main__":

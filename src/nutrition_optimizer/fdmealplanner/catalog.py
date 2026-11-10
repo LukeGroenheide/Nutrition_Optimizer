@@ -34,9 +34,10 @@ from .mapper import (
     is_student_visible_component,
 )
 from .models import FDMealOccurrence
+from .meal_coverage import MealCatalogGeneration, MealCoverage, MealScope, CURRENT_SCOPE_SQL, coverage as read_meal_coverage
 
 DEFAULT_CATALOG_PATH = Path("data/state/nutrition.sqlite3")
-CATALOG_SCHEMA_VERSION = 14
+CATALOG_SCHEMA_VERSION = 24
 DEFAULT_PROVIDER = "FDMealPlanner"
 
 
@@ -50,6 +51,10 @@ class NutritionCatalogValidationError(NutritionCatalogError):
 
 class NutritionCatalogSerializationError(NutritionCatalogError):
     """A persisted snapshot is malformed and cannot be reconstructed safely."""
+
+
+class CatalogGenerationConflict(NutritionCatalogError):
+    """A new recommendation must be recalculated from current publication."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -162,6 +167,21 @@ class FDMenuOccurrence:
         """Short alias for application code that calls the record nutrition."""
 
         return self.nutrition_record
+
+
+@dataclass(frozen=True, slots=True)
+class MealCatalogSelection:
+    """One materialized read view, released before optimization or rendering."""
+
+    generation: MealCatalogGeneration | None
+    occurrences: tuple[FDMenuOccurrence, ...]
+
+    def __post_init__(self) -> None:
+        if self.generation is None:
+            if self.occurrences:
+                raise ValueError('unpublished selection cannot contain foods')
+        elif tuple(sorted(row.occurrence_id for row in self.occurrences)) != self.generation.occurrence_ids:
+            raise ValueError('selection does not match pinned membership')
 
 
 @dataclass(frozen=True, slots=True)
@@ -1842,6 +1862,11 @@ class OfficialNutritionCatalog:
             else:
                 self._connection = sqlite3.connect(database)
             self._connection.row_factory = sqlite3.Row
+            from ..durable_formats import preflight, UnsupportedDurableFormatError
+            try:
+                preflight(self._connection)
+            except UnsupportedDurableFormatError as error:
+                raise NutritionCatalogError(str(error)) from error
             self._connection.execute("PRAGMA foreign_keys = ON")
             if read_only:
                 self._validate_read_only_schema()
@@ -1943,6 +1968,64 @@ class OfficialNutritionCatalog:
                 if version < 14:
                     for statement in _SHAKE_INTAKE_SCHEMA_STATEMENTS:
                         self._connection.execute(statement)
+                if version < 15:
+                    self._connection.execute("""CREATE TABLE IF NOT EXISTS meal_report_historical_offers (
+                        draft_id TEXT NOT NULL, fact_id TEXT NOT NULL,
+                        offer_revision INTEGER NOT NULL CHECK(offer_revision=1),
+                        offer_json TEXT NOT NULL CHECK(json_valid(offer_json)),
+                        authority_state TEXT NOT NULL CHECK(authority_state IN ('offered','selected')),
+                        selected_snapshot_id INTEGER, selection_source_event_id TEXT,
+                        PRIMARY KEY(draft_id,fact_id),
+                        FOREIGN KEY(draft_id,fact_id) REFERENCES meal_report_draft_unplanned_items(draft_id,fact_id)
+                          DEFERRABLE INITIALLY DEFERRED,
+                        FOREIGN KEY(selected_snapshot_id) REFERENCES nutrition_snapshots(snapshot_id),
+                        FOREIGN KEY(selection_source_event_id) REFERENCES meal_report_message_events(source_event_id) DEFERRABLE INITIALLY DEFERRED,
+                        CHECK((authority_state='offered' AND selected_snapshot_id IS NULL AND selection_source_event_id IS NULL)
+                          OR (authority_state='selected' AND selected_snapshot_id IS NOT NULL AND selection_source_event_id IS NOT NULL))
+                    )""")
+                if version < 16:
+                    from ..meal_report_proposal_schema import PROPOSAL_SCHEMA_STATEMENTS
+                    for statement in PROPOSAL_SCHEMA_STATEMENTS:
+                        if statement.startswith("ALTER TABLE"):
+                            column = statement.split("ADD COLUMN ", 1)[1].split()[0]
+                            if column in {row[1] for row in self._connection.execute("PRAGMA table_info(meal_report_message_events)")}:
+                                continue
+                        self._connection.execute(statement)
+                    if self._connection.execute("PRAGMA foreign_key_check").fetchall():
+                        raise sqlite3.IntegrityError("proposal migration foreign key violation")
+                if version < 17:
+                    from ..meal_availability import migrate_continuation_v17
+                    migrate_continuation_v17(self._connection)
+                if version < 18:
+                    from ..continuation_schema import migrate_continuity_v18
+                    migrate_continuity_v18(self._connection)
+                if version < 19:
+                    from ..confirmation_binding import migrate_confirmation_v19
+                    migrate_confirmation_v19(self._connection)
+                if version < 20:
+                    for table in ('meal_report_draft_planned_items', 'meal_report_draft_unplanned_items',
+                                  'meal_report_draft_planned_item_history', 'meal_report_draft_unplanned_item_history'):
+                        if 'quantity_evidence_json' not in {r[1] for r in self._connection.execute(f'PRAGMA table_info({table})')}:
+                            self._connection.execute(f'ALTER TABLE {table} ADD COLUMN quantity_evidence_json TEXT CHECK(quantity_evidence_json IS NULL OR json_valid(quantity_evidence_json))')
+                    if 'historical_offer_json' not in {r[1] for r in self._connection.execute('PRAGMA table_info(meal_report_draft_unplanned_item_history)')}:
+                        self._connection.execute('ALTER TABLE meal_report_draft_unplanned_item_history ADD COLUMN historical_offer_json TEXT CHECK(historical_offer_json IS NULL OR json_valid(historical_offer_json))')
+                if version < 21:
+                    if 'application_kind' not in {r[1] for r in self._connection.execute('PRAGMA table_info(meal_report_applications)')}:
+                        self._connection.execute("ALTER TABLE meal_report_applications ADD COLUMN application_kind TEXT NOT NULL DEFAULT 'meal' CHECK(application_kind IN ('meal','shake'))")
+                    self._connection.execute('''CREATE TABLE IF NOT EXISTS confirmation_ingress (
+                        source_event_id TEXT PRIMARY KEY, chat_guid TEXT NOT NULL,
+                        sent_at TEXT, received_at TEXT NOT NULL, reply_to_guid TEXT, source_order INTEGER,
+                        presentation_id INTEGER REFERENCES meal_report_presentations(presentation_id),
+                        reason_code TEXT)''')
+                if version < 22:
+                    if 'quantity_evidence_json' not in {r[1] for r in self._connection.execute('PRAGMA table_info(accepted_intake_entries)')}:
+                        self._connection.execute('ALTER TABLE accepted_intake_entries ADD COLUMN quantity_evidence_json TEXT CHECK(quantity_evidence_json IS NULL OR json_valid(quantity_evidence_json))')
+                if version < 23:
+                    from .meal_coverage import migrate_meal_coverage
+                    migrate_meal_coverage(self._connection)
+                if version < 24:
+                    from ..recommendation_recovery import RECOVERY_SCHEMA
+                    self._connection.execute(RECOVERY_SCHEMA)
                 self._connection.execute(f"PRAGMA user_version = {CATALOG_SCHEMA_VERSION}")
         except sqlite3.Error as exc:
             raise NutritionCatalogError("unable to migrate nutrition catalog schema") from exc
@@ -2068,15 +2151,13 @@ class OfficialNutritionCatalog:
             identity_params,
         ).fetchone()
         if existing is not None:
-            first_observed_at = min(existing["first_observed_at"], observed_at)
-            last_observed_at = max(existing["last_observed_at"], observed_at)
             connection.execute(
                 """
                 UPDATE nutrition_snapshots
-                SET first_observed_at = ?, last_observed_at = ?
+                SET first_observed_at = MIN(first_observed_at, ?), last_observed_at = MAX(last_observed_at, ?)
                 WHERE snapshot_id = ?
                 """,
-                (first_observed_at, last_observed_at, existing["snapshot_id"]),
+                (observed_at, observed_at, existing["snapshot_id"]),
             )
             self._upsert_dietary_fiber_extension(
                 int(existing["snapshot_id"]), observation.record.nutrients.dietary_fiber_g
@@ -2104,6 +2185,8 @@ class OfficialNutritionCatalog:
                     provider, source_kind, source_value, content_signature,
                     snapshot_json, first_observed_at, last_observed_at
                 ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(provider, source_kind, source_value, content_signature) DO NOTHING
+                RETURNING snapshot_id
                 """,
                 (
                     provider,
@@ -2117,7 +2200,12 @@ class OfficialNutritionCatalog:
             )
         except sqlite3.IntegrityError as exc:
             raise NutritionCatalogError("unable to store nutrition snapshot") from exc
-        snapshot_id = int(cursor.lastrowid)
+        inserted = cursor.fetchone()
+        if inserted is None:
+            # Another writer won this exact immutable key. Its committed row
+            # now follows the normal existing-snapshot path; no nutrition overwrite.
+            return self._upsert_observation(observation)
+        snapshot_id = int(inserted['snapshot_id'])
         self._upsert_dietary_fiber_extension(
             snapshot_id, observation.record.nutrients.dietary_fiber_g
         )
@@ -2343,6 +2431,26 @@ class OfficialNutritionCatalog:
         ).fetchone()
         return self._snapshot_from_row(row) if row is not None else None
 
+    def find_prior_recipe_occurrence(
+        self, source_identifier: SourceIdentifier, *, content_signature: str,
+        before_service_date: date, observed_by: datetime, provider: str = DEFAULT_PROVIDER,
+    ) -> FDMenuOccurrence | None:
+        """Exact-identity historical lookup; never a fuzzy match or a current-menu write."""
+        identity = self._identity(source_identifier, provider)
+        if not isinstance(before_service_date, date) or isinstance(before_service_date, datetime):
+            raise TypeError("before_service_date must be a date")
+        if not isinstance(observed_by, datetime) or observed_by.tzinfo is None:
+            raise TypeError("observed_by must be aware")
+        observed_text = observed_by.astimezone(timezone.utc).isoformat()
+        row = self._require_connection().execute(
+            "SELECT o.occurrence_id FROM fd_menu_occurrences o "
+            "JOIN nutrition_snapshots s ON s.snapshot_id=o.nutrition_snapshot_id "
+            "WHERE o.provider=? AND o.source_kind=? AND o.source_value=? "
+            "AND o.content_signature=? AND o.service_date<? AND o.first_observed_at<=? "
+            "AND s.first_observed_at<=? ORDER BY o.service_date DESC,o.occurrence_id DESC LIMIT 1",
+            (*identity, content_signature, before_service_date.isoformat(), observed_text, observed_text)).fetchone()
+        return self.get_occurrence_by_id(int(row[0])) if row is not None else None
+
     def get_occurrence_by_id(self, occurrence_id: int) -> FDMenuOccurrence | None:
         """Load one historical occurrence without consulting current menu state."""
 
@@ -2367,6 +2475,30 @@ class OfficialNutritionCatalog:
             (occurrence_id,),
         ).fetchone()
         return self._cached_occurrence_from_row(row) if row is not None else None
+
+    def find_personal_biscuit_occurrence(self, parent: FDMenuOccurrence) -> FDMenuOccurrence | None:
+        """Read an already-derived Biscuit for this exact approved parent, if any."""
+
+        from ..personal_foods import DERIVED_BISCUIT_PROVIDER, derived_biscuit_definition
+
+        if self.get_occurrence_by_id(parent.occurrence_id) != parent:
+            raise NutritionCatalogValidationError("derived biscuit parent is not in this catalog")
+        record, source, signature = derived_biscuit_definition(parent)
+        key = f"personal-biscuit-v1:{parent.occurrence_key}"
+        row = self._require_connection().execute(
+            """
+            SELECT occurrence_id FROM fd_menu_occurrences
+            WHERE provider = ? AND occurrence_key = ? AND source_kind = ?
+              AND source_value = ? AND content_signature = ?
+            """,
+            (DERIVED_BISCUIT_PROVIDER, key, source.kind, source.value, signature),
+        ).fetchone()
+        if row is None:
+            return None
+        derived = self.get_occurrence_by_id(int(row["occurrence_id"]))
+        if derived is None or derived.nutrition_record != record:
+            raise NutritionCatalogValidationError("stored personal biscuit estimate is inconsistent")
+        return derived
 
     def ensure_personal_biscuit_occurrence(self, parent: FDMenuOccurrence) -> FDMenuOccurrence:
         """Store Luke's approved estimate as a separate parent-linked snapshot.
@@ -2438,28 +2570,11 @@ class OfficialNutritionCatalog:
         end_text = _service_date_parameter(end_date)
         connection = self._require_connection()
         rows = connection.execute(
-            """
-            SELECT o.occurrence_key, o.content_signature
-            FROM fd_menu_occurrences AS o
-            JOIN fd_refresh_occurrences AS membership
-              ON membership.occurrence_id = o.occurrence_id
-            JOIN fd_refresh_runs AS run
-              ON run.refresh_id = membership.refresh_id
-            WHERE o.provider = ?
-              AND o.service_date BETWEEN ? AND ?
-              AND run.status = 'complete'
-              AND run.refresh_id = (
-                  SELECT MAX(latest.refresh_id)
-                  FROM fd_refresh_runs AS latest
-                  WHERE latest.provider = o.provider
-                    AND latest.status = 'complete'
-                    AND latest.requested_start_date <= o.service_date
-                    AND latest.requested_end_date >= o.service_date
-              )
-            ORDER BY o.occurrence_key, o.content_signature, o.occurrence_id
-            """,
-            (provider, start_text, end_text),
-        ).fetchall()
+            """SELECT o.occurrence_key,o.content_signature FROM fd_menu_occurrences o
+            JOIN fd_refresh_occurrences membership ON membership.occurrence_id=o.occurrence_id
+            """+CURRENT_SCOPE_SQL+""" AND o.provider=? AND o.service_date BETWEEN ? AND ?
+            ORDER BY o.occurrence_key,o.content_signature,o.occurrence_id""",
+            (provider,start_text,end_text)).fetchall()
         state: dict[str, str] = {}
         for row in rows:
             key = str(row["occurrence_key"])
@@ -2606,6 +2721,7 @@ class OfficialNutritionCatalog:
         requested_start: date,
         requested_end: date,
         observed_at: datetime,
+        meal_scopes: Iterable[MealScope] | None = None,
     ) -> FDMenuRefreshResult:
         """Atomically store nutrition snapshots and the completed menu state."""
 
@@ -2640,6 +2756,33 @@ class OfficialNutritionCatalog:
             if not requested_start <= occurrence_date <= requested_end:
                 continue
             accepted.append(result)
+
+        from datetime import timedelta
+        days = []
+        day = requested_start
+        while day <= requested_end:
+            days.append(day)
+            day += timedelta(days=1)
+        present = {
+            (date.fromisoformat(_occurrence_date_text(result.occurrence)),
+             canonical_meal_id(result.occurrence.meal_period_id))
+            for result in accepted
+        }
+        # Low-level callers already supply validated mapped records. The HTTP
+        # refresh boundary supplies explicit failed/unpublished observations.
+        scopes = tuple(meal_scopes) if meal_scopes is not None else tuple(
+            MealScope(day, meal, 'published' if (day, meal) in present else 'unpublished',
+                      None if (day, meal) in present else 'no_publication')
+            for day in days for meal in (1, 2, 3)
+        )
+        if any(not isinstance(scope, MealScope) for scope in scopes):
+            raise NutritionCatalogValidationError('invalid meal coverage')
+        keys = {(scope.service_date, scope.meal_period_id) for scope in scopes}
+        if len(keys) != len(scopes) or keys != {(day, meal) for day in days for meal in (1, 2, 3)}:
+            raise NutritionCatalogValidationError('refresh requires explicit coverage for every requested scope')
+        published = {(scope.service_date, scope.meal_period_id) for scope in scopes if scope.state == 'published'}
+        if published != present:
+            raise NutritionCatalogValidationError('published scope does not match accepted records')
 
         unique_results: dict[tuple[str, str, str, str], FDMappingResult] = {}
         observations: list[CatalogObservation] = []
@@ -2765,14 +2908,16 @@ class OfficialNutritionCatalog:
                     """,
                     (_timestamp_text(timestamp), refresh_id),
                 )
+                for scope in scopes:
+                    connection.execute(
+                        'INSERT INTO fd_meal_coverage VALUES (?,?,?,?,?)',
+                        (refresh_id, scope.service_date.isoformat(), scope.meal_period_id,
+                         scope.state, scope.detail_code),
+                    )
         except sqlite3.Error as exc:
             raise NutritionCatalogError("FD refresh transaction failed") from exc
 
-        new_state = {
-            key: occurrence_signatures[key]
-            for key in occurrence_inputs
-            if any(row_key[0] == key for row_key in occurrence_rows)
-        }
+        new_state = self._current_occurrence_state(requested_start, requested_end, provider=DEFAULT_PROVIDER)
         additions = set(new_state) - set(previous_state)
         removals = set(previous_state) - set(new_state)
         changes = {
@@ -2797,20 +2942,84 @@ class OfficialNutritionCatalog:
             occurrence_removals=len(removals),
         )
 
-    def _latest_completed_refresh_id(self, service_date: str, provider: str) -> int | None:
+    def select_current_meal(self, service_date: date, meal: str | int) -> MealCatalogSelection:
+        """Capture coverage and exact foods in one short SQLite read snapshot."""
+        meal_id = canonical_meal_id(meal)
+        if meal_id is None:
+            raise NutritionCatalogValidationError('selection requires a known meal')
         connection = self._require_connection()
-        row = connection.execute(
-            """
-            SELECT refresh_id
-            FROM fd_refresh_runs
-            WHERE provider = ? AND status = 'complete'
-              AND requested_start_date <= ? AND requested_end_date >= ?
-            ORDER BY refresh_id DESC
-            LIMIT 1
-            """,
-            (provider, service_date, service_date),
-        ).fetchone()
-        return int(row["refresh_id"]) if row is not None else None
+        connection.execute('SAVEPOINT meal_catalog_selection')
+        try:
+            scope = self.meal_coverage(service_date, meal_id)
+            occurrences = self.list_current_meal_occurrences(service_date, meal_id) if scope.state == 'published' else ()
+            generation = None if not occurrences else MealCatalogGeneration(
+                service_date, meal_id, DEFAULT_PROVIDER, scope.refresh_id,
+                tuple(sorted(row.occurrence_id for row in occurrences)),
+            )
+            selection = MealCatalogSelection(generation, occurrences)
+        except BaseException:
+            connection.execute('ROLLBACK TO meal_catalog_selection')
+            connection.execute('RELEASE meal_catalog_selection')
+            raise
+        connection.execute('RELEASE meal_catalog_selection')
+        return selection
+
+    def validate_recommendation_generation(
+        self, generation: MealCatalogGeneration, service_date: date, meal: str | int,
+        selected: tuple[FDMenuOccurrence, ...],
+    ) -> None:
+        """Called under the plan transaction's write lock, never during delivery.
+
+        Even an identical newer refresh requires recalculation. Existing plans
+        remain pinned after commitment; only new creation requires latest scope.
+        """
+        if not isinstance(generation, MealCatalogGeneration):
+            raise CatalogGenerationConflict('missing recommendation generation')
+        if (generation.service_date != service_date or generation.meal_period_id != canonical_meal_id(meal)
+            or generation.provider != DEFAULT_PROVIDER):
+            raise CatalogGenerationConflict('recommendation generation context changed')
+        scope = self.meal_coverage(service_date, meal)
+        if scope.state != 'published' or scope.refresh_id != generation.refresh_id:
+            raise CatalogGenerationConflict('meal publication changed; recalculate recommendation')
+        connection = self._require_connection()
+        members = tuple(row[0] for row in connection.execute('''
+            SELECT o.occurrence_id FROM fd_refresh_occurrences m
+            JOIN fd_menu_occurrences o ON o.occurrence_id=m.occurrence_id
+            WHERE m.refresh_id=? AND o.provider=? AND o.service_date=? AND o.meal_period_id=?
+            ORDER BY o.occurrence_id''',
+            (generation.refresh_id, generation.provider, service_date.isoformat(), str(generation.meal_period_id))))
+        if members != generation.occurrence_ids:
+            raise CatalogGenerationConflict('pinned publication membership changed')
+        if not all(self.generation_contains_occurrence(generation, occurrence) for occurrence in selected):
+            raise CatalogGenerationConflict('selected food is outside pinned publication')
+
+    def generation_contains_occurrence(self, generation: MealCatalogGeneration, occurrence: FDMenuOccurrence) -> bool:
+        if occurrence.occurrence_id in generation.occurrence_ids:
+            return True
+        # The existing personal estimate requires its exact parent in this
+        # publication. Observation timestamps are metadata, not food identity.
+        from ..personal_foods import DERIVED_BISCUIT_PROVIDER, is_biscuit_parent
+        if occurrence.nutrition_record.provenance.provider != DERIVED_BISCUIT_PROVIDER:
+            return False
+        for identifier in generation.occurrence_ids:
+            parent = self.get_occurrence_by_id(identifier)
+            if parent is not None and is_biscuit_parent(parent):
+                derived = self.find_personal_biscuit_occurrence(parent)
+                if derived is not None and (
+                    derived.occurrence_id, derived.nutrition_snapshot_id, derived.content_signature
+                ) == (occurrence.occurrence_id, occurrence.nutrition_snapshot_id, occurrence.content_signature):
+                    return True
+        return False
+
+    def meal_coverage(
+        self, service_date: date, meal: str | int, *, provider: str = DEFAULT_PROVIDER,
+    ) -> MealCoverage:
+        meal_id = canonical_meal_id(meal)
+        if meal_id is None:
+            raise NutritionCatalogValidationError('coverage requires a known meal')
+        return read_meal_coverage(
+            self._require_connection(), _service_date_parameter(service_date), meal_id, provider,
+        )
 
     def _cached_occurrence_from_row(self, row: sqlite3.Row) -> FDMenuOccurrence:
         try:
@@ -2877,11 +3086,8 @@ class OfficialNutritionCatalog:
         service_date_text = _service_date_parameter(service_date)
         if not isinstance(provider, str) or not provider.strip():
             raise ValueError("provider must be non-empty text")
-        refresh_id = self._latest_completed_refresh_id(service_date_text, provider)
-        if refresh_id is None:
-            return ()
-        filters = ["membership.refresh_id = ?", "o.provider = ?", "o.service_date = ?"]
-        params: list[Any] = [refresh_id, provider, service_date_text]
+        filters = ["o.provider = ?", "o.service_date = ?"]
+        params: list[Any] = [provider, service_date_text]
         if meal is not None:
             meal_text = str(meal).strip()
             if not meal_text:
@@ -2923,7 +3129,8 @@ class OfficialNutritionCatalog:
               ON membership.occurrence_id = o.occurrence_id
             JOIN nutrition_snapshots AS s
               ON s.snapshot_id = o.nutrition_snapshot_id
-            WHERE {' AND '.join(filters)}
+            {CURRENT_SCOPE_SQL}
+            AND {' AND '.join(filters)}
             ORDER BY
                 lower(COALESCE(o.meal_period_name, '')),
                 lower(COALESCE(o.station_name, '')),

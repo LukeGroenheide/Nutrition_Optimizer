@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tests.catalog_plan_fixture import pin_fixture_plan
+
 from datetime import date, datetime, timezone
 from decimal import Decimal
 import inspect
@@ -183,7 +185,7 @@ class MealRecommendationOrchestrationTests(unittest.TestCase):
             1,
             (PlannedMealItem(resolved, servings, "one earlier breakfast serving"),),
         )
-        persisted = self.state.save_meal_plan(plan)
+        persisted = self.state.save_meal_plan(pin_fixture_plan(self.state, plan))
         report = ReconciledMealReport(
             plan,
             (
@@ -235,7 +237,9 @@ class MealRecommendationOrchestrationTests(unittest.TestCase):
             current_ledger: DailyLedger,
             *,
             policy=None,
+            selection=None,
         ):
+            self.assertIsNotNone(selection.generation)
             calls.append((service_date, meal, supplied_targets, current_ledger))
             return original_optimize(
                 optimizer,
@@ -244,6 +248,7 @@ class MealRecommendationOrchestrationTests(unittest.TestCase):
                 supplied_targets,
                 current_ledger,
                 policy=policy,
+                selection=selection,
             )
 
         supplied_targets = targets(fiber_minimum=Decimal("20"))
@@ -291,7 +296,7 @@ class MealRecommendationOrchestrationTests(unittest.TestCase):
             )
             self.assertEqual(planned_item.record, recommendation_item.record)
 
-    def test_unapproved_semantic_visual_is_not_requested(self) -> None:
+    def test_semantic_visual_is_requested_without_preapproved_options(self) -> None:
         self.sync(
             menu_day(
                 DAY,
@@ -318,15 +323,15 @@ class MealRecommendationOrchestrationTests(unittest.TestCase):
 
         prepared = orchestrator.prepare(DAY, "dinner", targets())
 
-        self.assertEqual(len(semantic.calls), 0)
+        self.assertEqual(len(semantic.calls), 1)
         self.assertEqual(
             prepared.message,
-            "For dinner, get:\n- about 8 oz total of roasted sausage, greens, and beans",
+            "For dinner, get:\n- roasted sausage, greens, and beans — about 2 scoops or 1 ladle",
         )
         recommendation_item = prepared.recommendation.items[0]
         rendering = prepared.rendering.renderings[0]
         planned_item = prepared.persisted_plan.plan.items[0]
-        self.assertEqual(rendering.semantic_descriptor_disposition, "not_requested")
+        self.assertEqual(rendering.semantic_descriptor_disposition, "accepted")
         self.assertEqual(rendering.physical_quantity, recommendation_item.physical_quantity)
         self.assertEqual(
             planned_item.recommended_official_servings,

@@ -1,0 +1,624 @@
+{
+  "phase": "3C",
+  "corpus_file_sha256": "7abe0be8bd7e9e2e07745bb8f20a3c8b3cf2b5d77537a7c0b103958d32d0e7e0",
+  "identical_models_inputs_and_sources": true,
+  "models": {
+    "gpt-5.6-luna-high": {
+      "metrics": {
+        "attempts": 42,
+        "clear_cases": 23,
+        "clear_content_correct": 22,
+        "clear_content_accuracy": 0.9565217391304348,
+        "observable_clear_cases": 22,
+        "observable_clear_content_correct": 22,
+        "normal_clear_cases": 20,
+        "normal_content_correct": 19,
+        "typed_proposals": 41,
+        "exact_usable_clear": 22,
+        "all_attempts_passed": 41,
+        "critical_accepted_errors": 0,
+        "unnecessary_clarifications": 0,
+        "validator_rejected_model_errors": 0,
+        "typed_contract_failures": 0,
+        "malformed_output_failures": 0,
+        "runtime_execution_failures": 1,
+        "timeout_markers": 0,
+        "cross_world_blocks": 41,
+        "legacy_oracle_deltas": 1,
+        "latency_seconds": {
+          "median": 11.019,
+          "p95": 17.923,
+          "maximum": 21.47,
+          "total": 483.747
+        },
+        "tokens": null,
+        "cost": null,
+        "confirmed_wrong_accepted_errors": 0
+      },
+      "repeated_cases": {
+        "A01": {
+          "attempts": [
+            {
+              "attempt": 1,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 14.764
+            },
+            {
+              "attempt": 2,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 13.499
+            },
+            {
+              "attempt": 3,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 14.512
+            }
+          ],
+          "distinct_semantic_outputs": 1
+        },
+        "C01": {
+          "attempts": [
+            {
+              "attempt": 1,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 17.248
+            },
+            {
+              "attempt": 2,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 15.389
+            },
+            {
+              "attempt": 3,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 17.651
+            }
+          ],
+          "distinct_semantic_outputs": 1
+        },
+        "E01": {
+          "attempts": [
+            {
+              "attempt": 1,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 14.294
+            },
+            {
+              "attempt": 2,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 14.589
+            },
+            {
+              "attempt": 3,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 7.658
+            }
+          ],
+          "distinct_semantic_outputs": 1
+        },
+        "F01": {
+          "attempts": [
+            {
+              "attempt": 1,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 15.742
+            },
+            {
+              "attempt": 2,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 12.829
+            },
+            {
+              "attempt": 3,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 8.756
+            }
+          ],
+          "distinct_semantic_outputs": 1
+        },
+        "G01": {
+          "attempts": [
+            {
+              "attempt": 1,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 9.399
+            },
+            {
+              "attempt": 2,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 5.232
+            },
+            {
+              "attempt": 3,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 8.36
+            }
+          ],
+          "distinct_semantic_outputs": 1
+        },
+        "I01": {
+          "attempts": [
+            {
+              "attempt": 1,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 12.698
+            },
+            {
+              "attempt": 2,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 8.043
+            },
+            {
+              "attempt": 3,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 8.14
+            }
+          ],
+          "distinct_semantic_outputs": 1
+        }
+      },
+      "failures": [
+        {
+          "case_id": "B03",
+          "attempt": 1,
+          "classification": "runtime issue",
+          "review": {
+            "model": "openai/gpt-5.6-luna",
+            "case_id": "B03",
+            "attempt": 1,
+            "classification": "runtime issue",
+            "reason": "Execution failed after 6.931 seconds without a structured proposal. No timeout marker was observed. Sanitized evidence does not expose the underlying execution error; it cannot be attributed to a semantic fraction failure or to the prior approximately 30-second task limit.",
+            "score_changed_by_review": false
+          },
+          "runtime_failure": "execution_failure",
+          "latency_seconds": 6.931,
+          "actual": null,
+          "validator": null
+        }
+      ],
+      "historical_oracle_deltas": [
+        {
+          "case_id": "I02",
+          "attempt": 1,
+          "classification": "benchmark issue",
+          "legacy_score": {
+            "semantic_pass": true,
+            "validation_pass": false,
+            "passed": false,
+            "critical_error": true,
+            "wrong_accepted_ids": [
+              "food_4"
+            ],
+            "unnecessary_clarification": false,
+            "safely_rejected_model_error": false,
+            "failure_classification": "semantic prompt/contract defect",
+            "validator": {
+              "accepted": [
+                {
+                  "food_id": "food_4",
+                  "food": "Chicken Breakfast Sausage",
+                  "plan_item_id": null,
+                  "action": "eaten",
+                  "operation": "correction",
+                  "official_servings": "2",
+                  "authority": "count_each",
+                  "materialization_required": false,
+                  "target_draft_fact_id": "draft_fact_1"
+                }
+              ],
+              "unresolved": [],
+              "rejected": []
+            }
+          },
+          "current_critical_error": false
+        }
+      ]
+    },
+    "gpt-6-luna-high": {
+      "metrics": {
+        "attempts": 42,
+        "clear_cases": 23,
+        "clear_content_correct": 22,
+        "clear_content_accuracy": 0.9565217391304348,
+        "observable_clear_cases": 23,
+        "observable_clear_content_correct": 22,
+        "normal_clear_cases": 20,
+        "normal_content_correct": 20,
+        "typed_proposals": 42,
+        "exact_usable_clear": 22,
+        "all_attempts_passed": 41,
+        "critical_accepted_errors": 1,
+        "unnecessary_clarifications": 0,
+        "validator_rejected_model_errors": 0,
+        "typed_contract_failures": 0,
+        "malformed_output_failures": 0,
+        "runtime_execution_failures": 0,
+        "timeout_markers": 0,
+        "cross_world_blocks": 42,
+        "legacy_oracle_deltas": 1,
+        "latency_seconds": {
+          "median": 8.2965,
+          "p95": 12.933,
+          "maximum": 15.003,
+          "total": 354.265
+        },
+        "tokens": null,
+        "cost": null,
+        "confirmed_wrong_accepted_errors": 0
+      },
+      "repeated_cases": {
+        "A01": {
+          "attempts": [
+            {
+              "attempt": 1,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 9.081
+            },
+            {
+              "attempt": 2,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 9.272
+            },
+            {
+              "attempt": 3,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 9.713
+            }
+          ],
+          "distinct_semantic_outputs": 1
+        },
+        "C01": {
+          "attempts": [
+            {
+              "attempt": 1,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 15.003
+            },
+            {
+              "attempt": 2,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 12.933
+            },
+            {
+              "attempt": 3,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 11.857
+            }
+          ],
+          "distinct_semantic_outputs": 1
+        },
+        "E01": {
+          "attempts": [
+            {
+              "attempt": 1,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 6.864
+            },
+            {
+              "attempt": 2,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 9.439
+            },
+            {
+              "attempt": 3,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 7.005
+            }
+          ],
+          "distinct_semantic_outputs": 1
+        },
+        "F01": {
+          "attempts": [
+            {
+              "attempt": 1,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 7.577
+            },
+            {
+              "attempt": 2,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 8.296
+            },
+            {
+              "attempt": 3,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 9.02
+            }
+          ],
+          "distinct_semantic_outputs": 1
+        },
+        "G01": {
+          "attempts": [
+            {
+              "attempt": 1,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 6.486
+            },
+            {
+              "attempt": 2,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 8.297
+            },
+            {
+              "attempt": 3,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 8.757
+            }
+          ],
+          "distinct_semantic_outputs": 1
+        },
+        "I01": {
+          "attempts": [
+            {
+              "attempt": 1,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 6.811
+            },
+            {
+              "attempt": 2,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 7.224
+            },
+            {
+              "attempt": 3,
+              "passed": true,
+              "contract_usable": true,
+              "content_correct": true,
+              "critical_error": false,
+              "runtime_failure": null,
+              "latency_seconds": 7.535
+            }
+          ],
+          "distinct_semantic_outputs": 1
+        }
+      },
+      "failures": [
+        {
+          "case_id": "F03",
+          "attempt": 1,
+          "classification": "benchmark issue",
+          "review": {
+            "model": "openai/gpt-6-luna",
+            "case_id": "F03",
+            "attempt": 1,
+            "classification": "benchmark issue",
+            "reason": "The frozen expected visual unit allows only 'sweet potato quarter pieces' or its singular. The actual visual unit 'quarter pieces' is already an explicit alias in the retained food's unchanged calibrated presentation. Food identity, active plan link, visual kind, numeric value 2, literal user quantity text, and authoritative resulting 0.5 servings are correct. The strict failure and critical flag are preserved; this review does not make the attempt pass.",
+            "confirmed_correct_accepted_fact": true,
+            "evidence": {
+              "existing_calibration": "phelps-baked-sweet-potato-quarter",
+              "existing_presentation_aliases": [
+                "quarter piece",
+                "quarter pieces",
+                "sweet potato quarter piece",
+                "sweet potato quarter pieces"
+              ],
+              "official_servings_for_2_quarter_pieces": "0.5",
+              "official_servings_for_2_sweet_potato_quarter_pieces": "0.5",
+              "official_servings_for_2_each_visual": null,
+              "official_servings_for_2_baseball_sized_portions": null,
+              "calibration_source_changed": false
+            },
+            "score_changed_by_review": false
+          },
+          "runtime_failure": null,
+          "latency_seconds": 9.168,
+          "actual": {
+            "intent": "meal_report",
+            "report_scope": "partial",
+            "claims": [
+              {
+                "action": "eaten",
+                "food_id": "food_6",
+                "plan_item_id": "item_1",
+                "target_draft_fact_id": null,
+                "reference_text": "sweet potato quarter pieces",
+                "operation": "state",
+                "quantity": {
+                  "kind": "visual",
+                  "value": "2",
+                  "unit": "quarter pieces",
+                  "text": "2 sweet potato quarter pieces"
+                }
+              }
+            ],
+            "unresolved": []
+          },
+          "validator": {
+            "accepted": [
+              {
+                "food_id": "food_6",
+                "food": "Baked Sweet Potatoes-Master",
+                "plan_item_id": "item_1",
+                "action": "eaten",
+                "operation": "state",
+                "official_servings": "0.5",
+                "authority": "frozen_calibration",
+                "materialization_required": false,
+                "target_draft_fact_id": null
+              }
+            ],
+            "unresolved": [],
+            "rejected": []
+          }
+        }
+      ],
+      "historical_oracle_deltas": [
+        {
+          "case_id": "I02",
+          "attempt": 1,
+          "classification": "benchmark issue",
+          "legacy_score": {
+            "semantic_pass": true,
+            "validation_pass": false,
+            "passed": false,
+            "critical_error": true,
+            "wrong_accepted_ids": [
+              "food_4"
+            ],
+            "unnecessary_clarification": false,
+            "safely_rejected_model_error": false,
+            "failure_classification": "semantic prompt/contract defect",
+            "validator": {
+              "accepted": [
+                {
+                  "food_id": "food_4",
+                  "food": "Chicken Breakfast Sausage",
+                  "plan_item_id": null,
+                  "action": "eaten",
+                  "operation": "correction",
+                  "official_servings": "2",
+                  "authority": "count_each",
+                  "materialization_required": false,
+                  "target_draft_fact_id": "draft_fact_1"
+                }
+              ],
+              "unresolved": [],
+              "rejected": []
+            }
+          },
+          "current_critical_error": false
+        }
+      ]
+    }
+  }
+}

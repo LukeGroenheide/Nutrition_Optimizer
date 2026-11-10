@@ -19,7 +19,7 @@ from .openclaw_semantic import (
     OpenClawSemanticResponseError,
     OpenClawSemanticStructuredOutputError,
     OpenClawSemanticTimeoutError,
-    _OpenClawStructuredTaskInvoker,
+    _OpenClawStructuredTaskInvoker, RuntimeProfile,
 )
 from .recommendation_rendering import (
     RecommendedPortionRenderRequest,
@@ -49,7 +49,7 @@ __all__ = [
 OPENCLAW_RECOMMENDATION_RENDERING_PROMPT = (
     f"{RECOMMENDED_PORTION_RENDERING_SYSTEM_PROMPT} "
     "Match the supplied JSON Schema exactly. Return no fields other than the "
-    "three required presentation fields."
+    "required presentation fields."
 )
 
 _CommandRunner = Callable[..., subprocess.CompletedProcess[str]]
@@ -61,7 +61,7 @@ class OpenClawRecommendedPortionRenderer:
     This class is the semantic half of ``RecommendedPortionRenderer``. It has
     no catalog, optimizer, nutrition arithmetic, ledger, persistence, or
     messaging dependency. The outer renderer should be used when deterministic
-    count-unit rules should run before Luna.
+    source counts and household units should run before inference.
     """
 
     def __init__(
@@ -69,11 +69,12 @@ class OpenClawRecommendedPortionRenderer:
         executable_path: str = DEFAULT_OPENCLAW_PATH,
         *,
         runner: _CommandRunner | None = None,
+        runtime_profile: RuntimeProfile | None = None,
         subprocess_timeout_seconds: float = DEFAULT_OPENCLAW_SUBPROCESS_TIMEOUT_SECONDS,
     ) -> None:
         self._task = _OpenClawStructuredTaskInvoker(
             executable_path,
-            runner=runner,
+            runner=runner, runtime_profile=runtime_profile,
             subprocess_timeout_seconds=subprocess_timeout_seconds,
         )
         self.executable_path = self._task.executable_path
@@ -95,7 +96,7 @@ class OpenClawRecommendedPortionRenderer:
         environment = os.environ if environ is None else environ
         return cls(
             environment.get(OPENCLAW_PATH_ENV_VAR, DEFAULT_OPENCLAW_PATH),
-            runner=runner,
+            runner=runner, runtime_profile=RuntimeProfile.from_env(environment),
         )
 
     def ensure_executable_available(self) -> None:
@@ -118,14 +119,17 @@ class OpenClawRecommendedPortionRenderer:
             "amount": str(quantity.amount),
             "unit": quantity.unit,
             "category": quantity.category,
-            "description": format_physical_amount(quantity),
+            "description": (format_physical_amount(quantity) if not quantity.is_unknown else f"{quantity.official_servings} menu servings; source size unspecified"),
         }
         if quantity.count_unit is not None:
             canonical_quantity["count_unit"] = quantity.count_unit
         input_payload: dict[str, object] = {
             "official_food_display_name": request.official_food_display_name,
             "canonical_physical_quantity": canonical_quantity,
-            "approved_descriptive_options": request.approved_descriptive_options,
+            "ingredients": request.ingredients,
+            "guidance_request": request.guidance_request,
+            "station": request.station_name,
+            "official_serving": {"text": request.official_serving.text, "quantity": str(request.official_serving.quantity), "unit": request.official_serving.unit},
         }
         input_text = json.dumps(
             input_payload,

@@ -1,0 +1,24 @@
+{
+  "production_source_and_configuration_unchanged": true,
+  "checked_source_and_config_files": 68,
+  "production_handler_unchanged": true,
+  "production_routing_unchanged": true,
+  "production_model_unchanged": true,
+  "production_intake_and_draft_writes": false,
+  "live_messages_sent": false,
+  "meal_completion_triggered": false,
+  "shake_behavior_triggered": false,
+  "deployment_performed": false,
+  "schema_migration_added": false,
+  "prompt_contract_validator_modified": false,
+  "actual_successfully_typed_cross_world_checks": 28,
+  "critical_accepted_errors": 0,
+  "offline_tests": {
+    "full": 799,
+    "focused": 75,
+    "all_passed": true
+  },
+  "compile_checks_passed": true,
+  "git_diff_check_passed": true,
+  "note": "All benchmark writes are development artifacts or synthetic setup in temporary SQLite databases. Existing integration test modifies only disposable catalog copies and verified the production catalog hash."
+}

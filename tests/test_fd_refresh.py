@@ -90,7 +90,7 @@ def payload_for(
             }
         )
         current = date.fromordinal(current.toordinal() + 1)
-    return FDMealsPayload.from_payload({"result": result})
+    return FDMealsPayload.from_payload({"result": result, "paging": {"totalCount":len(result),"hasNextPage":False,"hasPreviousPage":False}})
 
 
 class FakeFDClient:

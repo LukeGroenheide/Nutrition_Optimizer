@@ -15,6 +15,8 @@ from datetime import date, datetime
 import logging
 from typing import Literal, Protocol
 
+from .recommendation_delivery import definitely_not_accepted
+
 from .application import (
     MealRecommendationOrchestrator,
     MealRecommendationRequestedFoodError,
@@ -40,7 +42,7 @@ from .meal_request import requested_meal_food_from_resolved
 from .meal_report import MealPlan
 from .meal_request_structured import MealRequestSemanticResult
 from .nutrition import DailyTargets
-from .application_clock import NUTRITION_APPLICATION_TIMEZONE, NutritionApplicationClock
+from .application_clock import DEFAULT_NUTRITION_APPLICATION_CLOCK, NUTRITION_APPLICATION_TIMEZONE, NutritionApplicationClock
 from .phelps_service_calendar import PhelpsServiceCalendar
 from .recommendation_scheduler import RecommendationDispatchSchedule, ScheduledMealOpportunity
 from .recommendation_rendering import format_meal_message
@@ -155,7 +157,7 @@ class ImmediateMealRequestPreparer:
 
 
 class ImmediateMealRequestDelivery:
-    """Send an immediate request exactly once with replacement-like safety."""
+    """Send an owned immediate request, holding uncertain handoffs for review."""
 
     def __init__(
         self,
@@ -164,6 +166,8 @@ class ImmediateMealRequestDelivery:
         *,
         is_known_delivery_failure: Callable[[BaseException], bool] | None = None,
         logger: logging.Logger | None = None,
+        clock: NutritionApplicationClock | None = None,
+        service_calendar: PhelpsServiceCalendar | None = None,
     ) -> None:
         if not isinstance(state, DurableMealState):
             raise TypeError("state must be a DurableMealState")
@@ -171,9 +175,11 @@ class ImmediateMealRequestDelivery:
             raise TypeError("outbound_sender must provide send_text")
         if is_known_delivery_failure is not None and not callable(is_known_delivery_failure):
             raise TypeError("is_known_delivery_failure must be callable")
+        self._clock = clock or DEFAULT_NUTRITION_APPLICATION_CLOCK
+        self._service_calendar = service_calendar
         self._state = state
         self._outbound_sender = outbound_sender
-        self._is_known_delivery_failure = is_known_delivery_failure or (lambda exc: True)
+        self._is_known_delivery_failure = is_known_delivery_failure or definitely_not_accepted
         self._logger = logger or _LOGGER
 
     def deliver(self, dispatch: ImmediateMealRequestDispatch) -> ImmediateMealRequestDispatch:
@@ -190,11 +196,16 @@ class ImmediateMealRequestDelivery:
             raise ImmediateMealRequestDeliveryError("sending")
         if current.status != "pending_delivery":
             raise ImmediateMealRequestDeliveryError(current.status)
-        if not self._state.claim_immediate_meal_request_delivery(current):
+        eligibility = (lambda: self._service_calendar.is_meal_context_eligible_at(
+            current.persisted_plan.plan.service_date, current.persisted_plan.plan.meal, self._clock.now())
+            ) if self._service_calendar is not None else None
+        if not self._state.claim_immediate_meal_request_delivery(current, eligibility_check=eligibility):
             refreshed = self._state.load_immediate_meal_request_dispatch(
                 current.source_event_id
             )
             if refreshed is not None and refreshed.status == "delivered":
+                return refreshed
+            if refreshed is not None and refreshed.persisted_plan.status != "active":
                 return refreshed
             raise ImmediateMealRequestDeliveryError(
                 current.status if refreshed is None else refreshed.status

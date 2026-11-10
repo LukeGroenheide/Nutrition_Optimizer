@@ -1,6 +1,7 @@
 """BlueBubbles webhook parsing and a small standard-library HTTP receiver."""
 
 from __future__ import annotations
+from datetime import datetime, timezone
 
 from collections import deque
 from collections.abc import Callable, Mapping, Sequence
@@ -30,6 +31,10 @@ class IncomingMessage:
     sender_address: str | None
     chat_guid: str | None
     is_from_me: bool
+    sent_at: datetime | None = None
+    reply_to_guid: str | None = None
+    source_order: int | None = None
+    confirmation_metadata_error: str | None = None
 
 
 MessageHandler = Callable[[IncomingMessage], None]
@@ -171,6 +176,7 @@ def parse_webhook_event(payload: object) -> IncomingMessage | None:
         sender_address=sender_address,
         chat_guid=chat_guid,
         is_from_me=is_from_me,
+        **transport_metadata(data),
     )
 
 
@@ -365,6 +371,32 @@ def main(argv: list[str] | None = None) -> int:
 
 def _optional_string(value: object) -> str | None:
     return value if isinstance(value, str) else None
+
+
+def transport_metadata(data):
+    """Observed source time, replyToGuid (plus legacy aliases), and ROWID.
+
+    Optional absent values stay unknown. Conflicting/malformed reply references
+    must block confirmation rather than silently becoming an unquoted reply.
+    """
+    value = data.get('dateCreated')
+    sent = None
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        try:
+            sent = datetime.fromtimestamp(value / 1000, timezone.utc)
+        except (ValueError, OverflowError, OSError):
+            pass
+    targets = [data.get(key) for key in ('replyToGuid', 'threadOriginatorGuid', 'replyToMessageGuid')
+               if data.get(key) is not None and data.get(key) != '']
+    invalid = any(not isinstance(target, str) or not target.strip() for target in targets)
+    targets = {target.strip() for target in targets if isinstance(target, str) and target.strip()}
+    error = ('invalid_reply_target_metadata' if invalid else
+             'conflicting_reply_target_metadata' if len(targets) > 1 else None)
+    reply = next(iter(targets)) if len(targets) == 1 and error is None else None
+    order = data.get('originalROWID')
+    return dict(sent_at=sent, reply_to_guid=reply,
+                source_order=order if type(order) is int and order >= 0 else None,
+                confirmation_metadata_error=error)
 
 
 if __name__ == "__main__":

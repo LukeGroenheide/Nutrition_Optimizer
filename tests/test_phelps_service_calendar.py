@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tests.catalog_plan_fixture import pin_fixture_plan
+
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from io import StringIO
@@ -157,11 +159,11 @@ class PhelpsServiceCalendarTests(unittest.TestCase):
             (PlannedMealItem(resolved, Decimal("1"), "one serving"),),
         )
         if not scheduled:
-            return self.state.save_meal_plan(meal_plan, plan_id=plan_id)
+            return self.state.save_meal_plan(pin_fixture_plan(self.state, meal_plan), plan_id=plan_id)
         if delivered_at is None:
             raise ValueError("scheduled test plans require delivered_at")
         persisted = self.state.save_scheduled_meal_plan(
-            meal_plan,
+            pin_fixture_plan(self.state, meal_plan),
             plan_id=plan_id,
             delivery_token=f"{plan_id}-delivery-token",
         )

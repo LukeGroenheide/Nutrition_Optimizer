@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+lab_checkout=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+unset NUTRITION_OPTIMIZER_BLUEBUBBLES_PASSWORD NUTRITION_OPTIMIZER_BLUEBUBBLES_URL
+export PYTHONPATH="$lab_checkout/src"
+export PYTHONDONTWRITEBYTECODE=1
+exec "${FIELD_LAB_PYTHON:-/home/luke/Nutrition_Optimizer/.venv/bin/python}" -B -m nutrition_optimizer.field_lab "$@"

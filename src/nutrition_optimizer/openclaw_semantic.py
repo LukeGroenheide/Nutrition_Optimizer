@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 import errno
 import json
 import math
@@ -46,9 +47,35 @@ DEFAULT_OPENCLAW_SUBPROCESS_TIMEOUT_SECONDS = 65.0
 OPENCLAW_GATEWAY_TIMEOUT_MS = 60000
 OPENCLAW_PATH_ENV_VAR = "NUTRITION_OPTIMIZER_OPENCLAW_PATH"
 OPENCLAW_PROVIDER = "openai"
-OPENCLAW_MODEL = "gpt-5.6-luna"
+OPENCLAW_MODEL = "gpt-6-luna"
 OPENCLAW_MODEL_REF = f"{OPENCLAW_PROVIDER}/{OPENCLAW_MODEL}"
 OPENCLAW_THINKING = "high"
+
+RUNTIME_PROFILE_ENV = "NUTRITION_OPTIMIZER_OPENCLAW_PROFILE"
+RUNTIME_PROFILES = {
+    "luna-high": ("openai/gpt-6-luna", "high"),
+    "terra-low": ("openai/gpt-6.1-terra", "low"),
+    "terra-medium": ("openai/gpt-6.1-terra", "medium"),
+    "sol-medium": ("openai/gpt-6-sol", "medium"),
+}
+
+
+@dataclass(frozen=True)
+class RuntimeProfile:
+    model: str = OPENCLAW_MODEL_REF
+    thinking: str = OPENCLAW_THINKING
+
+    def __post_init__(self):
+        if (self.model, self.thinking) not in RUNTIME_PROFILES.values():
+            raise ValueError("unsupported OpenClaw runtime profile")
+
+    @classmethod
+    def from_env(cls, environ):
+        name = environ.get(RUNTIME_PROFILE_ENV, "luna-high")
+        if name not in RUNTIME_PROFILES:
+            raise ValueError("unsupported OpenClaw runtime profile")
+        return cls(*RUNTIME_PROFILES[name])
+
 
 OPENCLAW_SEMANTIC_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -119,6 +146,10 @@ class OpenClawSemanticResponseError(OpenClawSemanticError):
     """Raised when the OpenClaw envelope or semantic result is unusable."""
 
 
+class OpenClawSemanticInvalidJSONError(OpenClawSemanticResponseError):
+    """The transport returned JSON that cannot be decoded."""
+
+
 class OpenClawSemanticStructuredOutputError(OpenClawSemanticResponseError):
     """Raised when ``llm-task`` rejects model output against its schema."""
 
@@ -136,6 +167,7 @@ class _OpenClawStructuredTaskInvoker:
         executable_path: str = DEFAULT_OPENCLAW_PATH,
         *,
         runner: _CommandRunner | None = None,
+        runtime_profile: RuntimeProfile | None = None,
         subprocess_timeout_seconds: float = DEFAULT_OPENCLAW_SUBPROCESS_TIMEOUT_SECONDS,
     ) -> None:
         if not isinstance(executable_path, str) or not executable_path.strip():
@@ -154,8 +186,9 @@ class _OpenClawStructuredTaskInvoker:
 
         self.executable_path = os.path.expanduser(executable_path.strip())
         self.provider = OPENCLAW_PROVIDER
-        self.model = OPENCLAW_MODEL_REF
-        self.thinking = OPENCLAW_THINKING
+        self.profile = runtime_profile or RuntimeProfile()
+        self.model = self.profile.model
+        self.thinking = self.profile.thinking
         self.gateway_timeout_ms = OPENCLAW_GATEWAY_TIMEOUT_MS
         self.subprocess_timeout_seconds = float(subprocess_timeout_seconds)
         self._runner = runner or subprocess.run
@@ -178,7 +211,7 @@ class _OpenClawStructuredTaskInvoker:
             raise OpenClawSemanticConfigurationError(
                 f"{OPENCLAW_PATH_ENV_VAR} must be a non-empty executable path"
             )
-        return cls(executable_path, runner=runner)
+        return cls(executable_path, runner=runner, runtime_profile=RuntimeProfile.from_env(environment))
 
     def invoke(
         self,
@@ -222,7 +255,7 @@ class _OpenClawStructuredTaskInvoker:
                 "OpenClaw executable is unavailable"
             ) from None
         except OSError as error:
-            if error.errno in {
+            if isinstance(error, ConnectionError) or error.errno in {
                 errno.ECONNREFUSED,
                 errno.ECONNRESET,
                 errno.ENOTCONN,
@@ -244,7 +277,7 @@ class _OpenClawStructuredTaskInvoker:
                 "OpenClaw task request failed"
             )
 
-        return _extract_payload(completed.stdout)
+        return _extract_payload(completed.stdout, expected_model=self.model)
 
     def ensure_executable_available(self) -> None:
         """Fail clearly before service startup when the CLI cannot be found."""
@@ -373,7 +406,7 @@ def _looks_like_gateway_unavailable(diagnostic: object) -> bool:
     )
 
 
-def _extract_payload(stdout: object) -> object:
+def _extract_payload(stdout: object, *, expected_model: str = OPENCLAW_MODEL_REF) -> object:
     if not isinstance(stdout, str):
         raise OpenClawSemanticResponseError(
             "OpenClaw returned an unexpected response envelope"
@@ -381,7 +414,7 @@ def _extract_payload(stdout: object) -> object:
     try:
         envelope = json.loads(stdout)
     except (TypeError, json.JSONDecodeError):
-        raise OpenClawSemanticResponseError(
+        raise OpenClawSemanticInvalidJSONError(
             "OpenClaw returned malformed JSON"
         ) from None
 
@@ -396,6 +429,8 @@ def _extract_payload(stdout: object) -> object:
             raise OpenClawSemanticStructuredOutputError(
                 "OpenClaw semantic structured output was rejected"
             )
+        if isinstance(message,str) and any(marker in message.casefold() for marker in ('invalid json','malformed json','failed to parse json','not valid json')):
+            raise OpenClawSemanticInvalidJSONError('OpenClaw completion JSON was rejected')
         if _looks_like_gateway_unavailable(message):
             raise OpenClawSemanticGatewayUnavailableError(
                 "OpenClaw gateway is unavailable"
@@ -420,7 +455,7 @@ def _extract_payload(stdout: object) -> object:
         )
     if (
         details.get("provider") != OPENCLAW_PROVIDER
-        or details.get("model") != OPENCLAW_MODEL
+        or f"{details.get('provider')}/{details.get('model')}" != expected_model
     ):
         raise OpenClawSemanticResponseError(
             "OpenClaw used an unexpected semantic model"

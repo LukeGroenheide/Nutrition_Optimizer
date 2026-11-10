@@ -34,6 +34,12 @@ from ..food_resolution import FoodSemanticMatcher, LocalFDFoodResolver
 from ..meal_identity import MEAL_SLOTS, MealSlot, canonical_meal_id, require_meal_slot
 from ..meal_report import MealReportReconciler, MealReportSemanticInterpreter
 from ..meal_report_conversation import MealReportConversationOrchestrator
+from ..semantic_continuation import SemanticContinuationConfig
+from ..meal_report_pilot import SemanticReportPilotConfig
+from ..meal_report_proposal import ReportConfirmationConfig, MealReportProposalStore
+from ..openclaw_whole_message_report import (
+    OpenClawWholeMessageReportInterpreter, WholeMessageReportInterpreter, PILOT_MODEL_REF,
+)
 from ..meal_recommendation_replacement import (
     MealRecommendationReplacementDelivery,
     MealRecommendationReplacementDeliveryError,
@@ -61,7 +67,7 @@ from .application import (
     CHAT_GUID_ENV_VAR,
     OutboundTextSender,
 )
-from .bluebubbles import BlueBubblesAPIError, BlueBubblesClient
+from .bluebubbles import BlueBubblesClient
 from .webhook import IncomingMessage
 
 
@@ -417,9 +423,9 @@ class MealReportMessageHandler:
         self._send_reply(chat_guid, result.message)
         return True
 
-    def _send_reply(self, chat_guid: str, reply_text: str) -> None:
+    def _send_reply(self, chat_guid: str, reply_text: str):
         try:
-            self.outbound_sender.send_text(chat_guid, reply_text)
+            return self.outbound_sender.send_text(chat_guid, reply_text)
         except Exception as exc:
             # Do not include user content, GUIDs, BlueBubbles request details,
             # or credentials in diagnostics.  Raising keeps the event retryable.
@@ -489,6 +495,17 @@ class ConversationalMealReportMessageHandler:
         self.handle(message)
 
     def handle(self, message: IncomingMessage) -> bool:
+        from ..earlier_meals import EarlierMealUnresolvedError
+        try:
+            return self._handle(message)
+        except EarlierMealUnresolvedError as error:
+            result=self.conversation_orchestrator.record_pre_route_outcome(
+                chat_guid=message.chat_guid,source_event_id=message.message_guid,
+                outcome_type='no_reportable_context',reply_text=str(error))
+            self._send_reply(message.chat_guid,result.message)
+            return True
+
+    def _handle(self, message: IncomingMessage) -> bool:
         """Process one inbound turn and leave failed outbound replies retryable."""
 
         if not self.config.accepts(message):
@@ -502,6 +519,9 @@ class ConversationalMealReportMessageHandler:
             self._logger.warning("Meal report message ignored (missing BlueBubbles GUID)")
             return False
         assert isinstance(message.text, str)
+        if self._shake_state is not None:
+            from ..confirmation_binding import admit_confirmation
+            admit_confirmation(self._shake_state._connection(), message, self.conversation_orchestrator._clock.now())
         if self._handle_shake_reply(chat_guid, source_event_id, message.text):
             return True
         try:
@@ -545,10 +565,15 @@ class ConversationalMealReportMessageHandler:
             self._send_reply(chat_guid, replay.message)
             return True
         except Exception as exc:
+            from ..earlier_meals import EarlierMealUnresolvedError
+            if isinstance(exc,EarlierMealUnresolvedError):
+                raise
             self._logger.warning(
                 "Meal report conversation failed (%s)", type(exc).__name__
             )
             raise MealWorkflowMessageError("meal report conversation failed") from None
+        from ..interaction_observer import observe
+        observe("conversation", result)
         if result.outcome == "replayed":
             replayed_request = self._replay_no_active_meal_request(
                 chat_guid=chat_guid,
@@ -573,7 +598,20 @@ class ConversationalMealReportMessageHandler:
                     "replacement recommendation delivery failed"
                 ) from None
             return True
-        self._send_reply(chat_guid, result.message)
+        proposal = result.proposal
+        store = MealReportProposalStore(self._shake_state) if proposal is not None and self._shake_state is not None else None
+        presenting = store is not None and proposal.status == "awaiting_confirmation" and result.message == proposal.confirmation_text
+        if presenting:
+            self._send_frozen_proposal(store, proposal, chat_guid,
+                explicit_review=(message.text.strip().casefold() == 'show report'
+                    or store.explicit_review_requested(source_event_id,chat_guid,proposal)))
+        else:
+            if self._shake_state is not None:
+                event=self._shake_state.load_meal_report_message_event(source_event_id)
+                if event is not None and event.outcome_type=='draft_update':
+                    from ..confirmation_binding import interrupt_for_report_prompt
+                    interrupt_for_report_prompt(self._shake_state._connection(),chat_guid,source_event_id)
+            self._send_reply(chat_guid, result.message)
         if (
             self._shake_state is not None
             and result.persisted_plan is not None
@@ -593,6 +631,14 @@ class ConversationalMealReportMessageHandler:
                 result.persisted_plan.plan_id, chat_guid
             )
         return True
+
+    def _send_frozen_proposal(self, store, proposal, chat_guid, *, explicit_review=False):
+        now=self.conversation_orchestrator._clock
+        generation=store.mark_delivery(proposal, 'uncertain', now.now(),
+            receipt_source='explicit_review' if explicit_review else 'transport')
+        delivery=self._send_reply(chat_guid,proposal.confirmation_text)
+        store.mark_delivery(proposal,'sent',now.now(),generation=generation,
+            transport_guid=_confirmation_transport_guid(delivery))
 
     def _handle_shake_reply(
         self, chat_guid: str, source_event_id: str, user_text: str
@@ -614,6 +660,12 @@ class ConversationalMealReportMessageHandler:
                 _shake_acknowledgment(str(replay["shake_slot"]), replay["status"] == "confirmed"),
             )
             return True
+        if state._connection().execute(
+            "SELECT 1 FROM meal_report_proposals WHERE chat_guid=? AND status='awaiting_confirmation' LIMIT 1", (chat_guid,)
+        ).fetchone():
+            return False
+        if self.conversation_orchestrator._continuation_config.accepts(chat_guid):
+            return False
         intent = _shake_reply_intent(user_text)
         if intent is None:
             return False
@@ -632,8 +684,14 @@ class ConversationalMealReportMessageHandler:
         slot = explicit if explicit in pending else pending[0] if explicit is None and len(pending) == 1 else None
         if slot is None:
             return False
+        if confirmed:
+            store=MealReportProposalStore(state)
+            turn=store.freeze_shake(chat_guid=chat_guid,shake_slot=slot,source_event_id=source_event_id,
+                clock=self.conversation_orchestrator._clock)
+            self._send_frozen_proposal(store,turn.proposal,chat_guid)
+            return True
         result = state.resolve_shake(
-            local_date, slot, chat_guid, source_event_id, confirmed=confirmed
+            local_date, slot, chat_guid, source_event_id, confirmed=False
         )
         self._send_reply(
             chat_guid,
@@ -655,6 +713,9 @@ class ConversationalMealReportMessageHandler:
                 source_event_id=source_event_id,
             )
         except Exception as exc:
+            from ..earlier_meals import EarlierMealUnresolvedError
+            if isinstance(exc,EarlierMealUnresolvedError):
+                raise
             self._logger.warning(
                 "Meal request replay lookup failed (%s)", type(exc).__name__
             )
@@ -683,6 +744,9 @@ class ConversationalMealReportMessageHandler:
                 source_event_id=source_event_id,
             )
         except Exception as exc:
+            from ..earlier_meals import EarlierMealUnresolvedError
+            if isinstance(exc,EarlierMealUnresolvedError):
+                raise
             self._logger.warning(
                 "No-active meal request processing failed (%s)", type(exc).__name__
             )
@@ -730,10 +794,13 @@ class ConversationalMealReportMessageHandler:
             ) from None
         return True
 
-    def _send_reply(self, chat_guid: str, reply_text: str) -> None:
+    def _send_reply(self, chat_guid: str, reply_text: str):
         try:
-            self.outbound_sender.send_text(chat_guid, reply_text)
+            return self.outbound_sender.send_text(chat_guid, reply_text)
         except Exception as exc:
+            from ..earlier_meals import EarlierMealUnresolvedError
+            if isinstance(exc,EarlierMealUnresolvedError):
+                raise
             self._logger.warning("Meal report outbound reply failed (%s)", type(exc).__name__)
             raise MealWorkflowMessageError("outbound reply failed") from None
 
@@ -773,6 +840,10 @@ class MessageScopedMealReportMessageHandler:
         is_known_replacement_delivery_failure: Callable[[BaseException], bool] | None = None,
         catalog_factory: Callable[[str | Path], OfficialNutritionCatalog] = OfficialNutritionCatalog,
         logger: logging.Logger | None = None,
+        confirmation_config: ReportConfirmationConfig | None = None,
+        continuation_config: SemanticContinuationConfig | None = None,
+        pilot_config: SemanticReportPilotConfig | None = None,
+        pilot_interpreter: WholeMessageReportInterpreter | None = None,
     ) -> None:
         if not callable(getattr(outbound_sender, "send_text", None)):
             raise TypeError("outbound_sender must provide send_text")
@@ -824,6 +895,16 @@ class MessageScopedMealReportMessageHandler:
         )
         self._catalog_factory = catalog_factory
         self._logger = logger or _LOGGER
+        self._confirmation_config = confirmation_config or ReportConfirmationConfig()
+        if not isinstance(self._confirmation_config, ReportConfirmationConfig):
+            raise TypeError("confirmation_config must be ReportConfirmationConfig")
+        self._continuation_config = continuation_config or SemanticContinuationConfig()
+        self._pilot_config = pilot_config or SemanticReportPilotConfig()
+        if not isinstance(self._pilot_config, SemanticReportPilotConfig):
+            raise TypeError("pilot_config must be SemanticReportPilotConfig")
+        if self._pilot_config.enabled and not callable(getattr(pilot_interpreter, "interpret_bound", None)):
+            raise ValueError("enabled pilot needs a whole-message interpreter")
+        self._pilot_interpreter = pilot_interpreter
 
     def __call__(self, message: IncomingMessage) -> None:
         """Handle one normalized message with execution-scoped SQLite state."""
@@ -840,6 +921,7 @@ class MessageScopedMealReportMessageHandler:
             return False
 
         with self._catalog_factory(self.catalog_path) as catalog:
+            scoped_renderer = self._replacement_renderer.with_cache(catalog._connection) if self._replacement_renderer else None
             food_resolver = LocalFDFoodResolver(
                 catalog,
                 semantic_matcher=self.food_semantic_matcher,
@@ -849,7 +931,10 @@ class MessageScopedMealReportMessageHandler:
                 food_resolver,
                 NaturalPortionInterpreter(),
             )
-            state = DurableMealState(catalog)
+            state = DurableMealState(catalog, clock=self._clock)
+            from ..confirmation_binding import admit_confirmation
+            admit_confirmation(state._connection(), message,
+                (self._clock or DEFAULT_NUTRITION_APPLICATION_CLOCK).now())
             context_resolver = ActiveMealPlanContextResolver(
                 state,
                 service_date_provider=self._service_date_provider,
@@ -859,7 +944,7 @@ class MessageScopedMealReportMessageHandler:
             recommendation_orchestrator = (
                 MealRecommendationOrchestrator(
                     catalog,
-                    self._replacement_renderer,
+                    scoped_renderer,
                     service_calendar=self._service_calendar,
                     clock=self._clock,
                 )
@@ -881,6 +966,8 @@ class MessageScopedMealReportMessageHandler:
                     self.outbound_sender,
                     is_known_delivery_failure=self._is_known_replacement_delivery_failure,
                     logger=self._logger,
+                    clock=self._clock,
+                    service_calendar=self._service_calendar,
                 )
                 if replacement_preparer is not None
                 else None
@@ -913,6 +1000,8 @@ class MessageScopedMealReportMessageHandler:
                     self.outbound_sender,
                     is_known_delivery_failure=self._is_known_replacement_delivery_failure,
                     logger=self._logger,
+                    clock=self._clock,
+                    service_calendar=self._service_calendar,
                 )
                 if no_active_meal_request_processor is not None
                 else None
@@ -923,9 +1012,16 @@ class MessageScopedMealReportMessageHandler:
                 MealReportConversationOrchestrator(
                     state,
                     reconciler,
+                    portion_renderer=scoped_renderer,
+                    daily_target_loader=self._replacement_target_loader,
                     service_calendar=self._service_calendar,
                     clock=self._clock,
                     replacement_preparer=replacement_preparer,
+                    confirmation_config=self._confirmation_config,
+                    continuation_config=self._continuation_config,
+                    pilot_config=self._pilot_config,
+                    pilot_interpreter=self._pilot_interpreter,
+                    logger=self._logger,
                 ),
                 context_resolver,
                 replacement_delivery=replacement_delivery,
@@ -934,11 +1030,22 @@ class MessageScopedMealReportMessageHandler:
                 shake_state=state,
                 logger=self._logger,
             )
-            return handler.handle(message)
+            summary_dispatcher = None
+            if self._replacement_target_loader is not None:
+                from ..daily_summary import DailySummaryDispatcher
+                summary_dispatcher = DailySummaryDispatcher(state,self.outbound_sender,message.chat_guid,
+                    self._clock or DEFAULT_NUTRITION_APPLICATION_CLOCK,
+                    self._replacement_target_loader)
+                # Close an overdue summary before late intake can alter its snapshot.
+                summary_dispatcher.run_once(expired_only=True,remind=False)
+            handled = handler.handle(message)
+            if handled and summary_dispatcher is not None:
+                summary_dispatcher.run_once(remind=False)
+            return handled
 
 
 class ManualMealRecommendationDelivery:
-    """Prepare once, then send or explicitly resend an active persisted plan.
+    """Offline injectable adapter; untracked production delivery is disabled.
 
     ``prepare_and_send`` never retries preparation after a send failure because
     preparation itself creates a new active plan.  ``resend_active_plan``
@@ -971,6 +1078,8 @@ class ManualMealRecommendationDelivery:
             raise TypeError("service_calendar must be a PhelpsServiceCalendar")
         if clock is not None and not isinstance(clock, NutritionApplicationClock):
             raise TypeError("clock must be a NutritionApplicationClock")
+        if isinstance(outbound_sender, BlueBubblesClient):
+            raise MealPlanResendError("untracked production recommendation delivery is disabled")
         self.outbound_sender = outbound_sender
         self.chat_guid = chat_guid
         self.recommendation_orchestrator = recommendation_orchestrator
@@ -1072,6 +1181,7 @@ def open_production_meal_report_runtime(
     clock: NutritionApplicationClock | None = None,
     service_calendar: PhelpsServiceCalendar | None = DEFAULT_PHELPS_SERVICE_CALENDAR,
     catalog_factory: Callable[[str | Path], OfficialNutritionCatalog] = OfficialNutritionCatalog,
+    task_runner=None,
 ) -> ProductionMealReportRuntime:
     """Construct the live inbound adapter without weakening runtime configuration.
 
@@ -1088,12 +1198,17 @@ def open_production_meal_report_runtime(
     """
 
     config = ApplicationMessagingConfig.from_env(environ)
-    semantic_interpreter = OpenClawMealReportInterpreter.from_env(environ)
+    semantic_interpreter = OpenClawMealReportInterpreter.from_env(environ, runner=task_runner)
     semantic_interpreter.ensure_executable_available()
-    food_semantic_matcher = OpenClawFoodSemanticMatcher.from_env(environ)
+    food_semantic_matcher = OpenClawFoodSemanticMatcher.from_env(environ, runner=task_runner)
     food_semantic_matcher.ensure_executable_available()
     replacement_renderer = RecommendedPortionRenderer(
-        OpenClawRecommendedPortionRenderer.from_env(environ)
+        OpenClawRecommendedPortionRenderer.from_env(environ, runner=task_runner)
+    )
+    pilot_config = SemanticReportPilotConfig.from_env(environ)
+    pilot_interpreter = (
+        OpenClawWholeMessageReportInterpreter.from_env(environ, model_ref=PILOT_MODEL_REF, runner=task_runner)
+        if pilot_config.enabled else None
     )
     return ProductionMealReportRuntime(
         MessageScopedMealReportMessageHandler(
@@ -1107,10 +1222,11 @@ def open_production_meal_report_runtime(
             service_calendar=service_calendar,
             replacement_target_loader=lambda: load_production_daily_targets(environ),
             replacement_renderer=replacement_renderer,
-            is_known_replacement_delivery_failure=lambda exc: isinstance(
-                exc, BlueBubblesAPIError
-            ),
             catalog_factory=catalog_factory,
+            continuation_config=SemanticContinuationConfig.from_env(environ),
+            confirmation_config=ReportConfirmationConfig.from_env(environ),
+            pilot_config=pilot_config,
+            pilot_interpreter=pilot_interpreter,
         )
     )
 
@@ -1151,10 +1267,15 @@ def main(argv: list[str] | None = None) -> int:
     retire_parser.add_argument("--catalog-path", type=Path, default=DEFAULT_CATALOG_PATH)
 
     args = parser.parse_args(argv)
+    if args.command in {'send-recommendation', 'resend-plan'}:
+        print('Untracked recommendation sends are disabled; use the owned scheduler or user-request workflow.',
+              file=sys.stderr, flush=True)
+        return 1
+
     try:
         if args.command in {"service-status", "retire-stale-plans"}:
             local_now = DEFAULT_NUTRITION_APPLICATION_CLOCK.now()
-            with OfficialNutritionCatalog(args.catalog_path) as catalog:
+            with OfficialNutritionCatalog(args.catalog_path, read_only=args.command == "service-status") as catalog:
                 state = DurableMealState(catalog)
                 if args.command == "service-status":
                     availability = DEFAULT_PHELPS_SERVICE_CALENDAR.availability_at(local_now)
@@ -1192,60 +1313,6 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 0
 
-        # Target loading is deliberately the first runtime action for a new
-        # recommendation.  Bad target configuration cannot prepare a plan,
-        # send a message, or open the catalog for migration.
-        targets = (
-            load_production_daily_targets()
-            if args.command == "send-recommendation"
-            else None
-        )
-        config = ApplicationMessagingConfig.from_env()
-        chat_guid = config.expected_chat_guid
-        if chat_guid is None:
-            raise ValueError(f"{CHAT_GUID_ENV_VAR} must be set for outbound delivery")
-        client = BlueBubblesClient.from_env()
-
-        if args.command == "send-recommendation":
-            assert targets is not None
-            with OfficialNutritionCatalog(args.catalog_path) as catalog:
-                # The optional Luna renderer sees only the official food name
-                # and already-computed canonical physical quantity. Its output
-                # can improve the serving-line wording, but the outer renderer
-                # preserves deterministic text whenever a descriptor is absent,
-                # malformed, or unavailable.
-                renderer = RecommendedPortionRenderer(
-                    OpenClawRecommendedPortionRenderer.from_env()
-                )
-                delivery = ManualMealRecommendationDelivery(
-                    client,
-                    chat_guid,
-                    MealRecommendationOrchestrator(
-                        catalog,
-                        renderer,
-                        service_calendar=DEFAULT_PHELPS_SERVICE_CALENDAR,
-                    ),
-                    DurableMealState(catalog),
-                    service_calendar=DEFAULT_PHELPS_SERVICE_CALENDAR,
-                )
-                prepared = delivery.prepare_and_send(args.service_date, args.meal, targets)
-            print(f"Meal recommendation sent (plan_id={prepared.plan_id})", flush=True)
-            return 0
-
-        with OfficialNutritionCatalog(args.catalog_path) as catalog:
-            delivery = ManualMealRecommendationDelivery(
-                client,
-                chat_guid,
-                MealRecommendationOrchestrator(
-                    catalog,
-                    service_calendar=DEFAULT_PHELPS_SERVICE_CALENDAR,
-                ),
-                DurableMealState(catalog),
-                service_calendar=DEFAULT_PHELPS_SERVICE_CALENDAR,
-            )
-            resent = delivery.resend_active_plan(args.plan_id)
-        print(f"Meal recommendation resent (plan_id={resent.plan_id})", flush=True)
-        return 0
     except MealPlanDeliveryError as exc:
         print(str(exc), file=sys.stderr, flush=True)
         return 1
@@ -1261,5 +1328,15 @@ def _parse_service_date(value: str) -> date:
         raise argparse.ArgumentTypeError("service date must use YYYY-MM-DD") from None
 
 
+def _confirmation_transport_guid(result):
+    """Transport confirmation identity only; never invent one from tempGuid."""
+    payload=getattr(result,'payload',None)
+    if not isinstance(payload,dict):return None
+    data=payload.get('data')
+    guid=data.get('guid') if isinstance(data,dict) else None
+    return guid if isinstance(guid,str) and guid.strip() else None
+
+
 if __name__ == "__main__":
     raise SystemExit(main())
+
