@@ -32,11 +32,11 @@ class RecoveryPrecisionTests(GenerationFixture, unittest.TestCase):
     def check_boundary(self, delta, *, deadline=None):
         sender = Sender()
         if deadline is None:
-            deadline = at(12, 45)
-            self.conflict(at(12, 30), sender)
+            deadline = at(11, 45)
+            self.conflict(at(11, 30), sender)
         else:
             with patch.object(RecommendationScheduler, '_recovery_deadline', return_value=deadline):
-                self.conflict(at(12, 30), sender)
+                self.conflict(at(11, 30), sender)
         result = self.tick(deadline + timedelta(microseconds=delta), sender)
         if delta < 0:
             self.assertEqual(self.lunch(result).outcome, 'dispatched')
@@ -65,17 +65,17 @@ class RecoveryPrecisionTests(GenerationFixture, unittest.TestCase):
         self.check_boundary(1)
 
     def test_same_second_minus_one_microsecond_delivers(self):
-        self.check_boundary(-1, deadline=at(12, 45).replace(microsecond=500001))
+        self.check_boundary(-1, deadline=at(11, 45).replace(microsecond=500001))
 
     def test_same_second_exact_deadline_is_ineligible(self):
-        self.check_boundary(0, deadline=at(12, 45).replace(microsecond=500001))
+        self.check_boundary(0, deadline=at(11, 45).replace(microsecond=500001))
 
     def test_same_second_plus_one_microsecond_is_ineligible(self):
-        self.check_boundary(1, deadline=at(12, 45).replace(microsecond=500001))
+        self.check_boundary(1, deadline=at(11, 45).replace(microsecond=500001))
 
     def test_fresh_python_process_delivers_one_microsecond_before_deadline(self):
         sender = Sender()
-        self.conflict(at(12, 30), sender)
+        self.conflict(at(11, 30), sender)
         script = '''
 import json,sys
 from datetime import datetime
@@ -86,7 +86,7 @@ from nutrition_optimizer.messaging import recommendation_scheduler as p
 from nutrition_optimizer.messaging.application import CHAT_GUID_ENV_VAR
 from nutrition_optimizer.messaging.bluebubbles import PASSWORD_ENV_VAR
 from tests.test_catalog_generation import Sender,TARGETS
-now=datetime(2026,10,21,12,44,59,999999,tzinfo=ZoneInfo('America/Detroit'))
+now=datetime(2026,10,21,11,44,59,999999,tzinfo=ZoneInfo('America/Detroit'))
 sender=Sender()
 with patch.object(p.BlueBubblesClient,'from_env',return_value=sender),patch.object(p,'load_production_daily_targets',return_value=TARGETS):
  result=p.run_production_scheduler_once(environ={CHAT_GUID_ENV_VAR:'offline-only',PASSWORD_ENV_VAR:'fake'},catalog_path=sys.argv[1],clock=NutritionApplicationClock(lambda:now))
@@ -96,14 +96,14 @@ print(json.dumps({'sends':len(sender.calls),'lunch':next(d.outcome for d in resu
             env={**os.environ, 'PYTHONPATH': str(Path('src').resolve())+os.pathsep+str(Path.cwd())},
             text=True, capture_output=True, check=True, timeout=30)
         self.assertEqual(json.loads(result.stdout), {'sends': 1, 'lunch': 'dispatched'})
-        self.assertEqual(self.lunch(self.tick(at(12, 45), sender)).outcome, 'already_delivered')
+        self.assertEqual(self.lunch(self.tick(at(11, 45), sender)).outcome, 'already_delivered')
         self.assertFalse(sender.calls)
 
     def test_same_second_deadline_and_offset_record_keep_microseconds(self):
         sender = Sender()
-        deadline = at(12, 45).replace(microsecond=500001)
+        deadline = at(11, 45).replace(microsecond=500001)
         with patch.object(RecommendationScheduler, '_recovery_deadline', return_value=deadline):
-            self.conflict(at(12, 30), sender)
+            self.conflict(at(11, 30), sender)
         # Existing v24 text is read exactly, including non-UTC offset records.
         stored = deadline.astimezone(timezone(timedelta(hours=5, minutes=45))).isoformat()
         with self.catalog._connection as connection:
@@ -118,8 +118,8 @@ print(json.dumps({'sends':len(sender.calls),'lunch':next(d.outcome for d in resu
 
     def check_claim_boundary(self, delta):
         sender = Sender()
-        self.conflict(at(12, 30), sender)
-        deadline = at(12, 45)
+        self.conflict(at(11, 30), sender)
+        deadline = at(11, 45)
         claim = DurableMealState.claim_scheduled_recommendation_delivery
         def clock_after_claim(state, dispatch, **kwargs):
             claimed = claim(state, dispatch, **kwargs)
@@ -145,11 +145,11 @@ print(json.dumps({'sends':len(sender.calls),'lunch':next(d.outcome for d in resu
     def test_service_closure_microsecond_cap(self):
         sender = Sender()
         calendar = PhelpsServiceCalendar(date_overrides={DAY: (
-            PhelpsServiceWindowDefinition('short lunch', time(11, 30), time(12, 31), 2),)})
+            PhelpsServiceWindowDefinition('short lunch', time(10, 30), time(11, 31), 2),)})
         with patch.object(production, 'DEFAULT_PHELPS_SERVICE_CALENDAR', calendar):
-            self.conflict(at(12, 30), sender)
+            self.conflict(at(11, 30), sender)
             deadline = self.state.load_scheduled_recovery(DAY, 'lunch').retry_until
-            self.assertEqual(deadline, at(12, 31))
+            self.assertEqual(deadline, at(11, 31))
             self.assertEqual(self.lunch(self.tick(deadline - timedelta(microseconds=1), sender)).outcome, 'dispatched')
             self.tick(deadline, sender)
         self.assertEqual(len(sender.calls), 1)
@@ -157,16 +157,16 @@ print(json.dumps({'sends':len(sender.calls),'lunch':next(d.outcome for d in resu
     def test_next_meal_microsecond_cap(self):
         sender = Sender()
         schedule = RecommendationDispatchSchedule(date_overrides={DAY: (
-            ScheduledMealOpportunity(2, time(11, 30), 'lunch'),
-            ScheduledMealOpportunity(3, time(12, 31), 'dinner'))})
+            ScheduledMealOpportunity(2, time(10, 30), 'lunch'),
+            ScheduledMealOpportunity(3, time(11, 31), 'dinner'))})
         # Production constructs this scheduler; retain its real orchestration.
         init = RecommendationScheduler.__init__
         def with_schedule(scheduler, *args, **kwargs):
             return init(scheduler, *args, **dict(kwargs, schedule=schedule))
         with patch.object(RecommendationScheduler, '__init__', with_schedule):
-            self.conflict(at(12, 30), sender)
+            self.conflict(at(11, 30), sender)
             deadline = self.state.load_scheduled_recovery(DAY, 'lunch').retry_until
-            self.assertEqual(deadline, at(12, 31))
+            self.assertEqual(deadline, at(11, 31))
             self.assertEqual(self.lunch(self.tick(deadline - timedelta(microseconds=1), sender)).outcome, 'dispatched')
         self.assertEqual(len(sender.calls), 1)
 
@@ -210,9 +210,9 @@ print(json.dumps({'sends':len(sender.calls),'lunch':next(d.outcome for d in resu
 
     def test_concurrent_claims_one_microsecond_before_deadline_deliver_once(self):
         sender = Sender()
-        self.conflict(at(12, 30), sender)
+        self.conflict(at(11, 30), sender)
         self.orchestrator.prepare_scheduled(DAY, 2, TARGETS, meal_slot='lunch')
-        self.clock = NutritionApplicationClock(lambda: at(12, 45) - timedelta(microseconds=1))
+        self.clock = NutritionApplicationClock(lambda: at(11, 45) - timedelta(microseconds=1))
         barrier = Barrier(2)
         claim = DurableMealState.claim_scheduled_recommendation_delivery
         errors = []

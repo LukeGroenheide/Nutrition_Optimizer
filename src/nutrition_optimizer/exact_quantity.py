@@ -77,7 +77,13 @@ def exact_for_claim(world,claim,target,outcome):
         return Fraction(q.value)*unit.official_servings_per_unit
     if q.kind in {'count','measure'}:
         return Fraction(q.value)/Fraction(candidate.serving.quantity)
+    if q.kind == 'visual_serving_estimate':
+        return Fraction(q.value)
     if q.kind=='visual':
+        from .visual_comparison import relative_amount
+        relative = relative_amount(item.presentation_binding, q.unit, q.value)
+        if relative is not None:
+            return baseline(item.item) * relative
         calibration=item.presentation_binding.calibration
         normalize=lambda s:' '.join(s.casefold().split())
         if normalize(q.unit) in {normalize(a) for a in calibration.presentation_aliases}:
@@ -109,9 +115,17 @@ def evidence_amount(food,fact,binding):
     if binding is not None and binding.kind.value=='descriptive_only':
         base=binding.exact_official_servings or source_baseline(food,binding.official_servings)
         relative=exact/base
+        if proof.get('approximate_hand_comparison'):
+            label = {Fraction(1): 'the suggested portion', Fraction(1, 2): 'half the suggested portion',
+                     Fraction(1, 4): 'a quarter of the suggested portion',
+                     Fraction(1, 3): 'a third of the suggested portion',
+                     Fraction(2, 3): 'two thirds of the suggested portion',
+                     Fraction(3, 4): 'three quarters of the suggested portion'}.get(relative)
+            return 'about ' + (label or rational_text(relative) + ' × the suggested portion') + ' of'
         return 'the recommended portion of' if relative==1 else f'{rational_text(relative)} × the recommended portion of'
     units=binding.units if binding is not None else source_units(food.source_identifier,food.record.serving,food.nutrition_snapshot_id,food.content_signature)
+    amount = rational_text(exact) + ' official servings of'
     if units:
         unit=next((u for u in units if u.kind=='calibrated_visual'),units[0])
-        return render_unit(unit,exact/unit.official_servings_per_unit)
-    return rational_text(exact)+' official servings of'
+        amount = render_unit(unit,exact/unit.official_servings_per_unit)
+    return 'about ' + amount if expression['kind'] == 'visual_serving_estimate' else amount

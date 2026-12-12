@@ -9,6 +9,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, StrictStr, StrictBool, ValidationError, model_validator
 
+from .visual_comparison import COMPARISON_GUIDANCE
+
 
 WHOLE_MESSAGE_REPORT_PROMPT = (
     "Interpret the whole user message using only supplied food_id, active plan_item_id, "
@@ -29,7 +31,7 @@ WHOLE_MESSAGE_REPORT_PROMPT = (
     "Use recommendation_relative with unit null for explicit fractions/multipliers of the recommendation: "
     "half=1/2, quarter=1/4, one third=1/3, 1.5x=3/2, twice=2, 25% more=5/4, 25% less=3/4. "
     "It requires the active plan_item_id. Never derive this multiplier by comparing a physical visual amount with a rounded display. "
-    "Descriptive-only visual reports remain visual, even when their words resemble the recommendation. "
+    + COMPARISON_GUIDANCE +
     "If direct_measure_units offers standard US volumes, cups/tablespoons/teaspoons/fluid ounces "
     "are measure quantities with the user's literal number and unit, not visual. Python converts "
     "between authoritative volume units; never calculate that conversion yourself. An unspecified "
@@ -93,9 +95,9 @@ _ITEM_ID = _pattern(r"item_[1-9][0-9]*")
 _DRAFT_ID = _pattern(r"draft_fact_[1-9][0-9]*")
 
 
-def _quantity_schema(kind: str, value: dict, unit: dict) -> dict:
+def _quantity_schema(kind: str, value: dict, unit: dict, *, text=None) -> dict:
     return _object({"kind": {"const": kind}, "value": value, "unit": unit,
-                    "text": {"anyOf": [_NONBLANK, _NULL]}})
+                    "text": text if text is not None else {"anyOf": [_NONBLANK, _NULL]}})
 
 
 # Phase 3B allowed nullable arbitrary strings for all kinds. These alternatives
@@ -105,6 +107,8 @@ _QUANTITY = {"oneOf": [
       for kind in ("as_recommended", "same_as_draft", "unspecified")],
     _quantity_schema("presentation_unit", {**_pattern(RATIONAL_PATTERN), "maxLength": 80}, _pattern(r"unit_[a-f0-9]{24}")),
     _quantity_schema("recommendation_relative", {**_pattern(RATIONAL_PATTERN), "maxLength": 80}, _NULL),
+    _quantity_schema("visual_serving_estimate", _pattern(POSITIVE_DECIMAL_PATTERN),
+                     {"enum": ["palm", "fist"]}, text=_NONBLANK),
     _quantity_schema("count", _pattern(POSITIVE_DECIMAL_PATTERN), _NULL),
     _quantity_schema("fraction_of_recommended", _pattern(FRACTION_PATTERN), _NULL),
     *[_quantity_schema(kind, _pattern(POSITIVE_DECIMAL_PATTERN), _NONBLANK)
@@ -156,7 +160,7 @@ class SemanticQuantity(BaseModel):
     # that the legacy schema and runtime validator already enforce.
     model_config = ConfigDict(extra="forbid", frozen=True, json_schema_extra=_QUANTITY)
 
-    kind: Literal["as_recommended", "count", "measure", "visual", "fraction_of_recommended", "same_as_draft", "unspecified", "presentation_unit", "recommendation_relative"]
+    kind: Literal["as_recommended", "count", "measure", "visual", "fraction_of_recommended", "same_as_draft", "unspecified", "presentation_unit", "recommendation_relative", "visual_serving_estimate"]
     value: StrictStr | None
     unit: StrictStr | None
     text: StrictStr | None
@@ -183,6 +187,11 @@ class SemanticQuantity(BaseModel):
                 raise ValueError("invalid decimal") from None
             if not number.is_finite() or number <= 0:
                 raise ValueError("quantity must be finite and positive")
+            if self.kind == "visual_serving_estimate" and (
+                self.unit not in {"palm", "fist"} or not self.text
+                or (Fraction(number) * 4).denominator != 1
+            ):
+                raise ValueError("visual estimate requires original hand-size wording and quarter-serving increments")
             if self.kind == "fraction_of_recommended" and number > 1:
                 raise ValueError("fraction cannot exceed one")
             if self.kind in {"measure", "visual"} and not self.unit:

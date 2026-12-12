@@ -66,10 +66,13 @@ def build_semantic_report_world(world: MealReportWorld) -> dict[str, Any]:
                 "food_id": item.candidate_id,
                 "name": names[item.candidate_id],
                 "displayed_amount": item.display_quantity,
+                **({"priority":item.item.priority} if item.item.priority else {}),
+                **({"priority_reason":item.item.priority_reason} if item.item.priority_reason else {}),
                 "has_exact_stored_amount": item.planned_official_servings is not None,
                 "presentation_authority": item.presentation_kind.value if item.presentation_kind else "unbound",
                 "displayed_unit_reportable": item.presentation_kind is not None and item.presentation_kind.value != 'descriptive_only' and bool(item.presentation_binding and item.presentation_binding.units),
                 "reportable_units": [u.semantic() for u in item.presentation_binding.units] if item.presentation_binding else [],
+                **_hand_comparison(item.presentation_binding),
                 "reportable_baseline": "recommended amount; fractions or multiples of that recommendation",
 
             }
@@ -140,3 +143,12 @@ def build_semantic_report_world(world: MealReportWorld) -> dict[str, Any]:
                for item in (*draft.resolved_unplanned, *draft.unresolved_unplanned)):
             view["pending_draft"]["report_scope"] = "partial" if any(q.reason == "completion_required" for q in draft.clarifications) else "complete"
     return view
+
+
+def _hand_comparison(binding):
+    from .visual_comparison import anchor
+    comparison = anchor(binding)
+    if comparison is None:
+        return {}
+    unit, count = comparison
+    return {"approximate_visual_comparison": {"unit": unit, "suggested_count": str(count)}}

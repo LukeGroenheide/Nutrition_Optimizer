@@ -132,6 +132,45 @@ class ReleaseTests(unittest.TestCase):
         self.host.git('reset', '--hard', self.base)
         self.release = r.Release(self.site, self.host)
 
+    def contained_original(self):
+        with patch.object(self.host,'wait_jobs',side_effect=[r.Stop('injected drain failure'),None]):
+            with self.assertRaisesRegex(r.Stop,'drain failure'):
+                self.deploy()
+        self.assertEqual(self.receipt()['phase'],'quiescing')
+        self.assertFalse(self.receipt()['exposed'])
+        self.assertEqual(self.receipt()['containment'],'stopped')
+        self.release.recover()
+        self.assertEqual(self.receipt()['phase'],'restored')
+        self.stopped()
+
+    def test_deploy_from_verified_stopped_recovery_never_starts_old_source(self):
+        self.contained_original()
+        original=self.host.control
+        def control(action,*names):
+            if action=='start':self.assertEqual(self.host.git('rev-parse','HEAD'),self.sha)
+            return original(action,*names)
+        with patch.object(self.host,'control',side_effect=control):self.deploy()
+        self.assertEqual(self.receipt()['phase'],'complete')
+        self.assertTrue(self.receipt()['started_from_stopped_recovery'])
+        self.assertEqual(r.database_state(self.db),self.before)
+
+    def test_stopped_deployment_requires_recorded_recovery(self):
+        self.host.active.update(dict.fromkeys(r.UNITS,'inactive'))
+        with self.assertRaisesRegex(r.Stop,'ordinary deployment'):self.deploy()
+        self.assertEqual(self.host.git('rev-parse','HEAD'),self.base)
+
+    def test_stopped_recovery_rejects_partially_started_runtime(self):
+        self.contained_original();self.host.active[r.WEBHOOK]='active'
+        with self.assertRaisesRegex(r.Stop,'not stopped'):self.deploy()
+        self.assertEqual(self.host.git('rev-parse','HEAD'),self.base)
+
+    def test_stopped_recovery_declined_approval_leaves_source_and_services_stopped(self):
+        self.contained_original()
+        with self.assertRaisesRegex(r.Stop,'authorization declined'):
+            self.release.deploy(self.sha,lambda:False)
+        self.stopped();self.assertEqual(self.host.git('rev-parse','HEAD'),self.base)
+        self.assertEqual(self.receipt()['phase'],'restored')
+
     def deploy(self):
         return self.release.deploy(self.sha, lambda: True)
 

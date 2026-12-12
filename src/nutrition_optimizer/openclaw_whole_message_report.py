@@ -113,7 +113,9 @@ class OpenClawWholeMessageReportInterpreter:
             explanation: str = Field(min_length=1, max_length=600)
         answer = self._interpret_typed(
             "Explain the general nutritional role of the supplied recommended food in plain language. "
-            "Use only supplied nutrient facts. Do not invent why the optimizer selected it or claim "
+            "Use only supplied nutrient facts and the saved rationale. Do not invent why the optimizer selected it. "
+            "A supplied priority_reason is the saved optimizer rationale for that meal at recommendation time; "
+            "you may explain it, but do not claim it reflects intake changes since then. Do not claim "
             "unavailable goals/medical benefits. Do not calculate or output any numbers. Say if the "
             "facts cannot establish a role. This is a question, not a consumption report.",
             Explanation, dict(items=items,user_question=text))
@@ -127,12 +129,14 @@ class OpenClawWholeMessageReportInterpreter:
 
     def interpret_continuation(self, world, user_text):
         from .semantic_continuation import CONTINUATION_PROMPT,ContinuationDecision
-        return self._interpret_typed(CONTINUATION_PROMPT,ContinuationDecision,{'user_message':user_text,'conversation_world':world.semantic})
+        from .continuation_contract import continuation_schema
+        return self._interpret_typed(CONTINUATION_PROMPT,ContinuationDecision,
+            {'user_message':user_text,'conversation_world':world.semantic},schema=continuation_schema(world))
 
-    def _interpret_typed(self, prompt, result_type, input_data):
+    def _interpret_typed(self, prompt, result_type, input_data, *, schema=None):
         from pydantic import ValidationError
         try:
-            payload = self._task.invoke(prompt=prompt,input_text=json.dumps(input_data,ensure_ascii=False),schema=result_type.model_json_schema())
+            payload = self._task.invoke(prompt=prompt,input_text=json.dumps(input_data,ensure_ascii=False),schema=result_type.model_json_schema() if schema is None else schema)
             return result_type.model_validate(payload)
         except ValidationError as error:
             raise OpenClawWholeMessageReportError('continuation schema invalid',category='schema_invalid_decision',

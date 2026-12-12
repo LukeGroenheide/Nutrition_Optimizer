@@ -96,9 +96,11 @@ def prepare_existing_draft_facts(
                 offer = item.target_draft_fact.fact.historical_offer
                 choice, _ = offered_food(offer, item.candidate)
                 target_kwargs["historical_offer"] = (offer if offer.selection_event_id else select_offer(offer, choice, source_event_id))
+            estimated = item.authority == "visual_serving_estimate"
             draft = DraftUnplannedItem(
                 item.reference_text, item.quantity_text, item.resolved_food,
-                item.official_servings, "explicit_deterministic", "high",
+                item.official_servings, "explicit_semantic_estimate" if estimated else "explicit_deterministic",
+                "low" if estimated else "high",
                 identity_status="resolved", quantity_status="resolved",
                 last_source_event_id=source_event_id, quantity_evidence_json=item.quantity_evidence_json, **target_kwargs,
             )

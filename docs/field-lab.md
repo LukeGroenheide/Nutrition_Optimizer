@@ -6,7 +6,7 @@ state, confirmation, and delivery ownership. Disposable state, logical time,
 synthetic inbound messages, and recording outbound transport are substituted.
 The lab never constructs a live BlueBubbles sender.
 
-Use Python 3.12+ with the project dependencies installed:
+Use Python 3.12+ with the project dependencies installed.
 
 ```sh
 export FIELD_LAB_PYTHON="$PWD/.venv/bin/python"
@@ -41,7 +41,20 @@ whether it is a question, report, correction, clarification, or confirmation.
 `advance --meal lunch`, `--meal dinner`, or Sunday `--meal brunch` evaluates the
 real scheduler at its Detroit-local opportunity. `advance --to ISO_DATETIME`
 sets explicit logical time. Unreported meals remain unresolved; the production
-policy may ask for resolution before preparing the next recommendation.
+policy may ask for resolution before preparing the next recommendation. The
+lunch and Sunday brunch opportunities start at 10:30 a.m. Detroit time.
+
+For a portion-estimate exercise, checkpoint a delivered recommendation and
+report a measured amount alongside a hand-size description for a different
+food on that meal’s menu. An eligible estimate should be labeled in the
+proposed report, with confirmed intake appearing only after approval. Check the
+trace for the original description, serving estimate, and source food. An
+ambiguous identity should trigger clarification while preserving the other
+reported facts.
+
+Advance to 21:30 Detroit time to exercise the daily summary and any outstanding
+shake follow-up. Sunday’s check-in asks about both daily shakes. Advance to
+23:00 to see the summary cutoff when a shake remains unresolved.
 
 Each command starts a fresh process, so a development change takes effect on
 the next command. To retry after a change:

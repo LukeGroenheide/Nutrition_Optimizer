@@ -169,7 +169,7 @@ class RecommendationSchedulerTests(unittest.TestCase):
         schedule = RecommendationDispatchSchedule()
 
         expected_times = {
-            MONDAY: {1: time(7, 30), 2: time(11, 30), 3: time(17)},
+            MONDAY: {1: time(7, 30), 2: time(10, 30), 3: time(17)},
             SATURDAY: {1: time(7, 30), 2: time(10, 30), 3: time(17)},
             SUNDAY: {2: time(10, 30), 3: time(17)},
         }
@@ -198,6 +198,21 @@ class RecommendationSchedulerTests(unittest.TestCase):
                 )
 
         self.assertEqual([item.meal_id for item in schedule.opportunities_for(SUNDAY)], [2, 3])
+
+    def test_weekday_lunch_dispatches_at_opening_and_old_time_cannot_duplicate_it(self) -> None:
+        self.sync(MONDAY, 2)
+        sender=FakeSender()
+        before=self.scheduler_at(local_instant(MONDAY, 10, 29),sender).run_once()
+        self.assertEqual(self.result_for(before,2).outcome,'not_due')
+        self.assertFalse(sender.calls)
+        opening=self.scheduler_at(local_instant(MONDAY, 10, 30),sender).run_once()
+        self.assertEqual(self.result_for(opening,2).outcome,'dispatched')
+        original=self.result_for(opening,2).plan_id
+        for hour,minute in [(10,31),(11,30),(11,31)]:
+            result=self.scheduler_at(local_instant(MONDAY,hour,minute),sender).run_once()
+            self.assertEqual(self.result_for(result,2).outcome,'already_delivered')
+            self.assertEqual(self.result_for(result,2).plan_id,original)
+        self.assertEqual(len(sender.calls),1)
 
     def test_weekday_breakfast_due_persists_one_plan_and_sends_once(self) -> None:
         self.sync(MONDAY, 1)

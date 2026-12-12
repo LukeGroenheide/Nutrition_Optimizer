@@ -42,7 +42,7 @@ class BoundSemanticReport:
 FailureClass = Literal["user_ambiguity", "authority_limit", "model_proposal"]
 Authority = Literal[
     "planned_quantity", "planned_fraction", "count_each", "direct_ounce",
-    "frozen_calibration", "resolved_draft", "skipped",
+    "frozen_calibration", "visual_comparison", "visual_serving_estimate", "resolved_draft", "skipped",
 ]
 
 
@@ -102,7 +102,8 @@ class ValidatedMealReport:
     rejected: tuple[RejectedReportClaim, ...]
 
 
-def validate_report_claims(world: MealReportWorld, proposal: BoundSemanticReport, *, allow_identity_corrections: bool = False, retain_unsupported_quantities: bool = False) -> ValidatedMealReport:
+def validate_report_claims(world: MealReportWorld, proposal: BoundSemanticReport, *, allow_identity_corrections: bool = False, retain_unsupported_quantities: bool = False,
+                           visual_estimate_message: str | None = None) -> ValidatedMealReport:
     """Resolve typed claims against one retained world, without database writes."""
 
     if not isinstance(world, MealReportWorld) or not isinstance(proposal, BoundSemanticReport) or proposal.world is not world:
@@ -146,7 +147,7 @@ def validate_report_claims(world: MealReportWorld, proposal: BoundSemanticReport
         target = targets.get(claim.target_draft_fact_id)
         target_error = _target_error(claim, target, allow_identity_corrections=allow_identity_corrections)
         outcome = (RejectedReportClaim(target_error, claim.food_id, claim.plan_item_id, claim.reference_text)
-                   if target_error else _validate_claim(world, candidates, active, claim, target))
+                   if target_error else _validate_claim(world, candidates, active, claim, target, visual_estimate_message))
         if (retain_unsupported_quantities and isinstance(outcome, RejectedReportClaim)
             and outcome.reason in {"count_authority_unsupported", "measure_authority_unsupported"}):
             outcome = _unresolved(claim, outcome.reason, "authority_limit")
@@ -327,7 +328,7 @@ def _food_matches_candidate(food: ResolvedFood, candidate: ReportFoodCandidate) 
             and food.nutrition_record == candidate.nutrition_record)
 
 
-def _validate_claim(world, candidates, active, claim, target=None):
+def _validate_claim(world, candidates, active, claim, target=None, visual_estimate_message=None):
     candidate = candidates.get(claim.food_id)
     if candidate is None:
         return RejectedReportClaim("unknown_food_id", claim.food_id, claim.plan_item_id, claim.reference_text)
@@ -385,6 +386,11 @@ def _validate_claim(world, candidates, active, claim, target=None):
                         fact for fact in matches if fact.quantity_status == "resolved" and fact.official_servings is not None]
         if len(resolved) != 1:
             return _unresolved(claim, "draft_quantity_unavailable", "user_ambiguity")
+        if (visual_estimate_message is not None and item is None
+            and resolved[0].quantity_source == "explicit_semantic_estimate"
+            and json.loads(resolved[0].quantity_evidence_json or "{}").get("authority_kind") == "visual_serving_estimate"):
+            return _fact(candidate, item, claim, resolved[0].official_servings, "visual_serving_estimate",
+                         resolved[0].quantity_text)
         if resolved[0].quantity_source not in {"planned_quantity", "explicit_deterministic"}:
             return RejectedReportClaim("draft_quantity_authority_unsupported", claim.food_id, claim.plan_item_id, claim.reference_text)
         return _fact(candidate, item, claim, resolved[0].official_servings, "resolved_draft", quantity_text)
@@ -400,6 +406,21 @@ def _validate_claim(world, candidates, active, claim, target=None):
         multiplier=authoritative_decimal(value*unit.official_servings_per_unit)
         return _bounded_fact(candidate,item,claim,multiplier,'frozen_presentation_unit',quantity_text)
     amount = Decimal(q.value)
+    if q.kind == "visual_serving_estimate":
+        from .visual_comparison import visual_serving_estimate_allowed
+        def normalized(text):
+            return " ".join(text.casefold().split())
+        retained = (target.fact.quantity_text if target is not None and target.fact_kind == "additional"
+                    and target.food_id in {None, claim.food_id} else None)
+        if (visual_estimate_message is None or item is not None or candidate.personal_derived
+            or "current_menu" not in candidate.contexts or candidate.primary_food is None
+            or candidate.primary_food.occurrence.service_date != world.service_date
+            or claim.historical_recipe_selected
+            or not visual_serving_estimate_allowed(candidate.reportable_units)
+            or (normalized(q.text) not in normalized(visual_estimate_message)
+                and (retained is None or normalized(q.text) != normalized(retained)))):
+            return _unresolved(claim, "visual_authority_unavailable", "authority_limit")
+        return _bounded_fact(candidate, item, claim, amount, "visual_serving_estimate", quantity_text)
     if q.kind == "count":
         if not candidate.count_authoritative:
             return RejectedReportClaim("count_authority_unsupported", claim.food_id, claim.plan_item_id, claim.reference_text)
@@ -418,6 +439,12 @@ def _validate_claim(world, candidates, active, claim, target=None):
     if q.kind == "visual":
         if item is None or item.presentation_binding is None or candidate.primary_food is None:
             return _unresolved(claim, "visual_authority_unavailable", "authority_limit")
+        from .visual_comparison import relative_amount
+        relative = relative_amount(item.presentation_binding, q.unit, q.value)
+        if relative is not None:
+            from .exact_quantity import baseline
+            amount = authoritative_decimal(baseline(item.item) * relative)
+            return _bounded_fact(candidate, item, claim, amount, "visual_comparison", quantity_text)
         if item.presentation_kind not in {PresentationKind.REVERSIBLE_CALIBRATED,PresentationKind.CALIBRATED_VISUAL}:
             return _unresolved(claim, "descriptive_visual_not_reversible", "authority_limit")
         phrase = f"{q.value} {q.unit}"

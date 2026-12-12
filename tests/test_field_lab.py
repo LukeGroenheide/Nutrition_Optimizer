@@ -270,5 +270,34 @@ class FieldLabTests(unittest.TestCase):
         env=profile()['environment'];env['SECRET']='bad'
         with self.assertRaises(ValueError):lab.profile_environment({'environment':env},'field-lab:test')
 
+    def test_unbound_request_in_real_composition_keeps_existing_recommendation(self):
+        from nutrition_optimizer.openclaw_whole_message_report import OpenClawWholeMessageReportInterpreter
+        from nutrition_optimizer.meal_user_request import NoActiveMealRequestProcessor
+        from tests.test_semantic_continuation import turn
+        self.tick()
+        with patch.object(OpenClawWholeMessageReportInterpreter,'interpret_continuation',return_value=turn('legacy_request')), \
+             patch.object(NoActiveMealRequestProcessor,'process',return_value=None) as processor:
+            self.send('Change that recommendation','unbound-composed')
+        processor.assert_called_once()
+        trace=self.trace()
+        self.assertIn('breakfast',trace['outgoing'][-1]['text'])
+        self.assertNotIn("don't have an active meal plan",trace['outgoing'][-1]['text'])
+        for table in ['accepted_intake_entries','meal_plans','meal_report_drafts','meal_report_proposals']:
+            self.assertEqual(trace['before']['business'][table],trace['after']['business'][table])
+
+    def test_valid_new_meal_request_still_uses_context_free_processor(self):
+        from nutrition_optimizer.openclaw_whole_message_report import OpenClawWholeMessageReportInterpreter
+        from nutrition_optimizer.meal_user_request import NoActiveMealRequestProcessor, NoActiveMealRequestResult
+        from nutrition_optimizer.messaging.meal_workflow import ActiveMealPlanContextResolver
+        from tests.test_semantic_continuation import turn
+        self.tick()
+        reply='Which upcoming meal would you like?'
+        with patch.object(OpenClawWholeMessageReportInterpreter,'interpret_continuation',return_value=turn('legacy_request')), \
+             patch.object(NoActiveMealRequestProcessor,'process',return_value=NoActiveMealRequestResult('reply',reply)), \
+             patch.object(ActiveMealPlanContextResolver,'resolve',side_effect=AssertionError('new request rebound to active meal')):
+            self.send('Recommend another meal','new-meal-composed')
+        self.assertEqual(self.trace()['outgoing'][-1]['text'],reply)
+        self.assertFalse(self.trace()['after']['business']['accepted_intake_entries'])
+
 
 if __name__=='__main__':unittest.main()

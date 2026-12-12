@@ -55,7 +55,7 @@ def _render_daily_summary(state, day, targets, *, as_of=None, chat_guid=None):
     def number(value):
         if value is None:
             return 'unknown'
-        text = format(value, 'f')
+        text = format(value, '.1f')
         return text.rstrip('0').rstrip('.') if '.' in text else text
     heading = f'Daily summary for {day.isoformat()}'
     if as_of is not None:
@@ -86,7 +86,15 @@ def _render_daily_summary(state, day, targets, *, as_of=None, chat_guid=None):
         scope = ' AND chat_guid=?'; parameters.append(chat_guid)
     pending = [r[0].removesuffix('_shake') for r in con.execute(
         "SELECT shake_slot FROM shake_intake WHERE local_date=? AND status='pending'" + scope, parameters)]
+    if day.weekday()==6:
+        from .sunday_shakes import SLOTS
+        for slot in SLOTS:
+            if state.load_shake(day,slot) is None and slot.removesuffix('_shake') not in pending:
+                pending.append(slot.removesuffix('_shake'))
     if pending:
+        if day.weekday()==6 and as_of is not None and summary_cutoff_reached(day,local_as_of):
+            lines.append('Sunday shakes not confirmed by 11:00 PM ('+', '.join(pending)+'); excluded from totals.')
+            pending=[]
         if 'dinner' in pending and as_of is not None and summary_cutoff_reached(day, local_as_of):
             lines.append('Dinner shake not confirmed by 11:00 PM; excluded from totals.')
             pending.remove('dinner')
@@ -108,10 +116,14 @@ class DailySummaryDispatcher:
         self.followup = DinnerShakeFollowup(state,sender,chat_guid,clock,is_known_delivery_failure)
 
     def _waiting_for_shake(self, day):
-        row = self.con.execute('''SELECT status FROM shake_intake
-            WHERE local_date=? AND shake_slot='dinner_shake' AND chat_guid=?''',
-            (day, self.chat)).fetchone()
-        return row is not None and row[0] == 'pending'
+        sunday=date.fromisoformat(day).weekday()==6
+        if sunday:
+            from .sunday_shakes import subjects
+            return any(r is None or r['status']=='pending' for r in subjects(self.state,date.fromisoformat(day),self.chat))
+        row = self.con.execute('''SELECT 1 FROM shake_intake
+            WHERE local_date=? AND (shake_slot='dinner_shake' OR ?) AND chat_guid=?
+            AND status='pending' ''', (day,sunday,self.chat)).fetchone()
+        return row is not None
 
     def run_once(self, *, expired_only=False, remind=True):
         now = self.clock.now().astimezone(NUTRITION_APPLICATION_TIMEZONE)

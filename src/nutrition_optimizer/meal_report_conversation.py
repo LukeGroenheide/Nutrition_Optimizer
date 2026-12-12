@@ -1374,7 +1374,7 @@ def format_meal_report_draft_prompt(
                 else:
                     lines.append(f"- How much {item.food_text} did you eat?")
             elif item.reason == "report_content_required":
-                lines.append("- What did you have from the recommendation?")
+                lines.append("- What foods did you eat, and how much?")
             elif item.reason in {"ambiguous_reference", "unrecognized_statement"}:
                 lines.append("- Which recommended item did you mean?")
             else:
@@ -1825,32 +1825,9 @@ def _merge_planned_fact(
         return candidate, False
     if _same_draft_planned_item(prior, candidate):
         return prior, False
-    if is_correction:
-        return DraftPlannedItem(
-            candidate.plan_item_id,
-            candidate.action,
-            candidate.official_servings,
-            candidate.quantity_source,
-            candidate.original_reference_text,
-            candidate.original_quantity_text,
-            candidate.quantity_status,
-            candidate.unresolved_reason,
-            candidate.last_source_event_id,
-            prior.fact_revision + 1,
-        ), False
-    if prior.quantity_status == "unresolved":
-        return DraftPlannedItem(
-            candidate.plan_item_id,
-            candidate.action,
-            candidate.official_servings,
-            candidate.quantity_source,
-            candidate.original_reference_text,
-            candidate.original_quantity_text,
-            candidate.quantity_status,
-            candidate.unresolved_reason,
-            candidate.last_source_event_id,
-            prior.fact_revision,
-        ), False
+    if is_correction or prior.quantity_status == "unresolved":
+        revision = prior.fact_revision + int(is_correction)
+        return replace(candidate, fact_revision=revision), False
     return prior, True
 
 

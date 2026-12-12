@@ -487,6 +487,7 @@ class Release:
         self.host.queue()
 
     def deploy(self, sha, approve):
+        prior = None
         if self.current.exists():
             prior = json.loads(self.current.read_text())
             if prior['phase'] == 'complete' and prior['candidate'] == sha:
@@ -500,11 +501,18 @@ class Release:
             require(prior['phase'] in ('complete', 'restored'),
                     'unfinished release: use status, then recover (before exposure); never rerun migrations blindly')
         source = self.preflight(sha)
-        require(all(self.host.unit(n)['ActiveState'] == 'active' for n in TIMERS + (WEBHOOK,)),
-                'ordinary deployment requires running webhook and timers')
+        running = all(self.host.unit(n)['ActiveState']=='active' for n in TIMERS+(WEBHOOK,))
+        stopped_recovery = bool(not running and prior and prior['phase']=='restored' and prior.get('containment')=='stopped'
+                                and prior.get('exposed') is False)
+        if stopped_recovery:
+            require(self.host.git('rev-parse','HEAD')==prior['base'], 'restored source drift')
+            self.host.quiescent()
+        else:
+            require(running, 'ordinary deployment requires running webhook and timers')
         require(approve(), 'maintenance authorization declined')
         state = dict(id=time.strftime('%Y%m%dT%H%M%SZ') + '-' + uuid.uuid4().hex[:8],
-                     candidate=sha, base=self.host.git('rev-parse', 'HEAD'), exposed=False)
+                     candidate=sha, base=self.host.git('rev-parse', 'HEAD'), exposed=False,
+                     started_from_stopped_recovery=stopped_recovery)
         (self.root / state['id']).mkdir(mode=0o711)
         self.save(state, 'quiescing')  # Write intent BEFORE any service mutation.
         try:

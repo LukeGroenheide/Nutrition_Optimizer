@@ -219,6 +219,8 @@ def render_confirmation(plan, planned, additional, *, quantity_display_policy=No
             lines.append(f'- {fact_amount(item.food, fact, item.presentation_binding)} {item.record.name}')
     for fact in additional:
         lines.append(f'- {fact_amount(fact.food, fact)} {fact.food.record.name}')
+        if fact.quantity_source == 'explicit_semantic_estimate':
+            lines[-1] += ' (visual estimate)'
         if fact.historical_offer is not None:
             lines.append(f'  Historical nutrition reference: {fact.food.record.name} ({fact.food.occurrence.service_date.isoformat()}).')
     omitted = [item.record.name for item in plan.plan.items
@@ -359,7 +361,7 @@ class MealReportProposalStore:
             raise MealReportApplicationError('proposal needs report content')
         if (any(f.quantity_status == 'unresolved' for f in planned)
             or any(f.identity_status != 'resolved' or f.quantity_status != 'resolved' for f in additional)
-            or any(f.quantity_source == 'explicit_semantic_estimate' for f in (*planned, *additional))):
+            or any(f.quantity_source == 'explicit_semantic_estimate' for f in planned)):
             raise MealReportApplicationError('proposal facts are not authoritative')
         from .quantity_evidence import validate_fact_evidence
         for fact in (*planned,*additional):
@@ -371,10 +373,10 @@ class MealReportProposalStore:
             self.state._validate_plan_item_link(item)
             if fact.quantity_source == 'planned_quantity' and fact.official_servings != item.recommended_official_servings:
                 raise MealReportApplicationError('proposal differs from frozen recommendation authority')
-        # Existing report construction and acceptance reject incomplete quantities and estimates.
+        # Only visual estimates checked above can enter the confirmation transaction.
         from .meal_report_conversation import _report_from_draft_facts
         report = _report_from_draft_facts(plan.plan, planned, additional)
-        self.state._accepted_items(plan, report)
+        self.state._accepted_items(plan, report, allow_confirmable_visual_estimates=True)
         return report
 
     def freeze(self, *, plan, draft, planned, additional, chat_guid, source_event_id, clock, calendar, previous=None, report_state_guard=None):
@@ -548,7 +550,10 @@ class MealReportProposalStore:
             freshness_reasons=[]
             if now>=datetime.fromisoformat(proposal.expires_at):freshness_reasons.append('proposal_expired')
             shake = data.get('consumption_kind') == 'shake'
-            if shake:
+            if shake and data.get('shake_day'):
+                from .sunday_shakes import fresh
+                if not fresh(self.state,proposal):freshness_reasons.append('shake_day_changed')
+            elif shake:
                 subject = self.state.load_shake(date.fromisoformat(data['local_date']), data['shake_slot'])
                 if subject is None or subject['chat_guid'] != chat_guid or subject['status'] != 'pending':
                     freshness_reasons.append('shake_not_pending')
@@ -586,7 +591,10 @@ class MealReportProposalStore:
                 con.execute("UPDATE meal_report_proposals SET status='cancelled',resolved_at=? WHERE proposal_revision_id=?", (now.isoformat(), proposal.proposal_revision_id))
                 event = self._event(source_event_id, chat_guid, proposal, 'Cancelled that proposed meal report. Nothing was logged.', 'proposal_cancelled', now)
             elif shake:
-                from .shake_proposal import commit_shake
+                if data.get('shake_day'):
+                    from .sunday_shakes import commit as commit_shake
+                else:
+                    from .shake_proposal import commit_shake
                 commit_shake(self, proposal, source_event_id, now)
                 event = self._event(source_event_id,chat_guid,proposal,
                     'Confirmed and logged your shake exactly as shown.', 'proposal_confirmed', now, applied=True)
@@ -612,10 +620,16 @@ class MealReportProposalStore:
                     self.state._insert_draft_contents(con, draft.draft_id, planned, additional, ())
                     con.execute("UPDATE meal_report_drafts SET status='completed',revision=revision+1,updated_at=?,completed_at=? WHERE draft_id=? AND revision=?", (now.isoformat(),now.isoformat(),draft.draft_id,draft.revision))
                 con.execute('INSERT INTO meal_report_applications(source_event_id,plan_id,applied_at) VALUES(?,?,?)', (source_event_id,proposal.plan_id,now.isoformat()))
-                consumed=[f for f in planned if f.action=='eaten']+list(additional)
-                for position, item in enumerate(self.state._accepted_items(plan, report)):
+                # Planned intake is emitted in recommendation order, while draft
+                # facts retain report order. Additional facts retain their input order.
+                by_plan_item = {fact.plan_item_id: fact for fact in planned}
+                additional_facts = iter(additional)
+                accepted = self.state._accepted_items(plan, report, allow_confirmable_visual_estimates=True)
+                for position, item in enumerate(accepted):
+                    plan_item_id = item[3]
+                    fact = by_plan_item[plan_item_id] if plan_item_id is not None else next(additional_facts)
                     self.state._insert_intake(item, source_event_id, now, position,
-                        quantity_evidence_json=consumed[position].quantity_evidence_json)
+                        quantity_evidence_json=fact.quantity_evidence_json)
                 applied = con.execute("UPDATE meal_plans SET status='applied' WHERE plan_id=? AND status='active'", (proposal.plan_id,))
                 if applied.rowcount != 1:
                     raise MealReportDraftConflictError('proposal plan changed')

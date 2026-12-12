@@ -11,7 +11,7 @@ from .meal_report_validation import BoundSemanticReport, validate_report_claims
 from .missing_catalog import identify_missing_catalog, missing_catalog_prompt
 from .openclaw_whole_message_report import OpenClawWholeMessageReportError
 from .semantic_continuation import ContinuationDecision, build_conversation_world, validate_targets, unlinked_questions
-from .continuation_contract import REPORT_INTENTS, stable_targets, candidate_key, normalize_references
+from .continuation_contract import REPORT_INTENTS, ContinuationTargetError, stable_targets, candidate_key, normalize_references, promoted_plan_item
 
 
 RETRY = 'I could not apply that update safely. Your saved meal report is unchanged.'
@@ -43,6 +43,10 @@ def merge_facts(context, prepared, decision):
         and targets[ref.target_fact_id].fact_kind == 'planned'
     }
     for item in prepared.planned:
+        for ref in decision.references:
+            promoted=promoted_plan_item(context,ref)
+            if promoted is not None and promoted.plan_item_id==item.fact.plan_item_id:
+                additional.pop(targets[ref.target_fact_id].fact.fact_id,None)
         prior = planned.get(item.fact.plan_item_id)
         if prior == item.fact:
             continue
@@ -98,7 +102,7 @@ def merge_facts(context, prepared, decision):
     return tuple(planned.values()), tuple(additional.values()), tuple(questions.values()), tuple(key[0] for key in questions)
 
 
-def render_questions(context, questions, additional, owners):
+def render_questions(context, questions, additional, owners, *, planned=()):
     from .meal_report_conversation import format_meal_report_draft_prompt
     historical = missing_catalog_prompt(context.world.active_plan, additional)
     lines = [historical] if historical else []
@@ -109,25 +113,45 @@ def render_questions(context, questions, additional, owners):
             continue
         if question.reason == 'unrecognized_reference' and question.food_text:
             lines.append(f'“{question.food_text}” is not in the authoritative candidate set for {context.world.meal_slot}. '
-                         'Please identify a matching available food; I have kept the reported amount and have not logged it.')
-        elif question.reason in {'count_authority_unsupported','measure_authority_unsupported'}:
+                         'Please identify a matching available food; I have kept the reported amount'
+                         + (f': {fact.quantity_text}' if fact and fact.quantity_text else '') + ' and have not logged it.')
+        elif question.reason in {'count_authority_unsupported','measure_authority_unsupported',
+                'visual_authority_unavailable','descriptive_visual_not_reversible','visual_phrase_not_calibrated'}:
             fact=by_id.get(owner)
             if fact:
                 lines.append(f'I kept {fact.quantity_text or "the reported amount"} for {fact.food.record.name}, '
                     'but I do not have a verified conversion for that description. '
-                    'Can you give the labeled serving amount or a matching menu portion?')
+                    f'The menu serving is {fact.food.record.serving.text}. '
+                    'Please give an amount in that listed unit, or leave this item unlogged.')
             else:
                 lines.append(format_meal_report_draft_prompt(context.world.active_plan.plan,(question,),include_header=False))
         elif question.reason == 'ambiguous_food' and question.food_text:
             choices = [c for c in context.world.candidates if candidate_key(c) in question.candidate_keys]
             names = "; ".join(f"{c.canonical_name} ({c.serving.text})" for c in choices)
-            lines.append(f'Which available food did you mean by “{question.food_text}”?' + (f" Choices: {names}." if names else " Please identify the food."))
+            amount = f' I kept your reported amount: {fact.quantity_text}.' if fact and fact.quantity_text else ''
+            lines.append(f'Which available food did you mean by “{question.food_text}”?' + amount + (f" Choices: {names}." if names else " Please identify the food."))
         else:
             lines.append(format_meal_report_draft_prompt(context.world.active_plan.plan, (question,),include_header=False))
     bodies=[line.removeprefix('- ') for line in lines if line]
     if not any(q.reason!='completion_required' for q in questions):
         return '\n'.join(bodies)
-    return 'I need a little clarification before I log that:\n' + '\n'.join('- '+body.replace('\n','\n  ') for body in bodies)
+    summary=[]
+    if any(q.reason!='completion_required' for q in questions):
+        from .meal_report_proposal import _amount
+        for fact in planned:
+            if fact.action=='eaten' and fact.quantity_status=='resolved':
+                item=context.world.active_plan.plan.item_for_id(fact.plan_item_id)
+                food=item.food
+                if fact.quantity_evidence_json and json.loads(fact.quantity_evidence_json).get('approximate_hand_comparison'):
+                    from .exact_quantity import evidence_amount
+                    summary.append(f'- {evidence_amount(food, fact, item.presentation_binding)} {food.record.name}')
+                    continue
+                summary.append(f'- {food.record.name} — {_amount(food,fact.official_servings)}')
+        for fact in additional:
+            if fact.identity_status==fact.quantity_status=='resolved':
+                summary.append(f'- {fact.food.record.name} — {_amount(fact.food,fact.official_servings)}')
+    prefix=('Saved in this draft (not logged yet):\n'+'\n'.join(summary)+'\n\n') if summary else ''
+    return prefix+'I need a little clarification before I log that:\n' + '\n'.join('- '+body.replace('\n','\n  ') for body in bodies)
 
 
 class SemanticContinuationCoordinator:
@@ -149,6 +173,8 @@ class SemanticContinuationCoordinator:
         if decision.information_topic == 'purpose':
             return self.owner._pilot_interpreter.explain_recommendation([
                 dict(name=planned[a.plan_item_id].display_name,
+                     priority=planned[a.plan_item_id].priority,
+                     priority_reason=planned[a.plan_item_id].priority_reason,
                      nutrients_per_official_serving={k:str(v) for k,v in asdict(planned[a.plan_item_id].food.nutrition_record.nutrients).items()},
                      recommended_official_servings=str(planned[a.plan_item_id].recommended_official_servings)) for a in selected],text)
         renderer = self.owner._portion_renderer or RecommendedPortionRenderer()
@@ -176,7 +202,7 @@ class SemanticContinuationCoordinator:
              context.draft.draft_id if context and context.draft else None,reply,self.clock.now().isoformat()))
         return MealReportConversationResult('unsupported_or_ambiguous' if plan else 'proposal_response',plan,reply)
 
-    def _record(self, chat, guid, reply, context=None, check=None):
+    def _record(self, chat, guid, reply, context=None, check=None, *, interrupt_proposal=False):
         try:
             self.connection.execute('BEGIN IMMEDIATE')
             replay = self.owner._pilot_replay(guid, chat)
@@ -185,6 +211,11 @@ class SemanticContinuationCoordinator:
                 return replay
             if check:
                 check()
+            if interrupt_proposal and context.proposal:
+                self.connection.execute("""UPDATE meal_report_presentations SET interrupted_by_source_event_id=?
+                    WHERE chat_guid=? AND proposal_revision_id=? AND delivery_generation=?
+                    AND interrupted_by_source_event_id IS NULL""",
+                    (guid, chat, context.proposal.proposal_revision_id, context.proposal.delivery_generation))
             result = self._event(chat,guid,reply,context)
             self.connection.commit()
             return result
@@ -205,6 +236,7 @@ class SemanticContinuationCoordinator:
                 'schema_invalid_decision' if isinstance(error,ValidationError) else
                 'target_validation_rejection' if stage in {'target_validation','historical_validation'} else
                 'authority_validation_rejection' if stage=='authority_validation' else
+                'legacy_interpretation_failure' if stage=='legacy_interpretation' else
                 'model_not_completed' if stage=='model_call' else 'other_coordinator_failure')
             code, details = getattr(error,'code',type(error).__name__), {}
         details = dict(details,exception_type=type(error).__name__)
@@ -212,12 +244,17 @@ class SemanticContinuationCoordinator:
             details['errors']=[{'type':e['type'],'loc':list(e['loc'])} for e in error.errors()]
         if decision is not None:
             details['targets']={'context_id':decision.context_id,'proposal_id':decision.proposal_id,
+                'resolved_question_ids':decision.resolved_question_ids,
+                'replacement_mode':decision.replacement_mode,'replacement_plan_item_ids':decision.replacement_plan_item_ids,
                 'references':[{'disposition':r.disposition,'target_fact_id':r.target_fact_id,'candidate_ids':r.candidate_ids}
                               for r in decision.references]}
         def diagnostic():
             # A separate hold protects failed correction attempts without changing
             # any frozen proposal row or payload. Exact re-presentation clears it.
-            pending=self.owner._proposals.pending(chat)
+            # A validated recommendation request cannot revise consumption.
+            # Diagnose it without holding unrelated meal confirmations.
+            pending=(() if decision is not None and decision.intent in {'legacy_request','replacement_request'}
+                     else self.owner._proposals.pending(chat))
             proposal_ids=[p.proposal_revision_id for p in pending]
             details['proposal_generations']={p.proposal_revision_id:p.delivery_generation for p in pending}
             self.connection.execute("""INSERT INTO meal_report_continuation_diagnostics
@@ -288,13 +325,25 @@ class SemanticContinuationCoordinator:
                 if not choices:
                     reply = f'I have no verified matching choices for {label} in this meal’s supplied candidate set.'
                 return self._record(chat,guid,reply,context,check)
-            if decision.intent in {'confirmation','rejection'}:
+            if decision.intent=='cancel_report' and context.draft is not None:
+                def cancel_check():
+                    check()
+                    if context.proposal is not None:
+                        changed=self.connection.execute("UPDATE meal_report_proposals SET status='cancelled',resolved_at=? WHERE proposal_revision_id=? AND status='awaiting_confirmation'",
+                            (now.isoformat(),context.proposal.proposal_revision_id)).rowcount
+                        if changed!=1:
+                            raise MealReportDraftConflictError('report changed before cancellation')
+                self.state.cancel_meal_report_draft(context.draft,source_event_id=guid,
+                    reply_text='Cancelled that meal report. Nothing was logged. You can start a new report when ready.',
+                    processed_at=now,conversation_check=cancel_check)
+                return self.owner._pilot_replay(guid,chat)
+            if decision.intent in {'confirmation','rejection','cancel_report'}:
                 from .meal_report_conversation import MealReportConversationResult
                 proposal = context.proposal
                 try:
                     self.connection.execute('BEGIN IMMEDIATE')
                     check()
-                    if decision.intent=='rejection':
+                    if decision.intent in {'rejection','cancel_report'}:
                         self.connection.execute("UPDATE meal_report_proposals SET status='cancelled',resolved_at=? WHERE proposal_revision_id=?", (now.isoformat(),proposal.proposal_revision_id))
                         reply,outcome='Cancelled that proposed meal report. Nothing was logged.','proposal_cancelled'
                     else:
@@ -307,6 +356,14 @@ class SemanticContinuationCoordinator:
                 except BaseException:
                     self.connection.rollback()
                     raise
+            if decision.intent == 'shake_day_report':
+                from .sunday_shakes import freeze
+                shake=next(s for s in world.shakes if s['shake_id']==decision.shake_id)
+                turn=freeze(self.owner._proposals,chat_guid=chat,
+                    day=date.fromisoformat(shake['local_date']),slots=decision.reported_shake_slots,
+                    source_event_id=guid,clock=self.clock,check=check)
+                from .meal_report_conversation import MealReportConversationResult
+                return MealReportConversationResult('proposal_response',None,turn.event.reply_text,proposal=turn.proposal)
             if decision.intent in {'shake_confirmation','shake_rejection'}:
                 shake=next(s for s in world.shakes if s['shake_id']==decision.shake_id)
                 reply='Skipped the shake.'
@@ -322,18 +379,28 @@ class SemanticContinuationCoordinator:
                 self.state.resolve_shake(date.fromisoformat(shake['local_date']),shake['shake_slot'],chat,guid,
                     confirmed=decision.intent=='shake_confirmation',resolved_at=self.clock.now(),conversation_check=shake_check)
                 return self.owner._pilot_replay(guid,chat)
-            if decision.intent == 'legacy_request':
-                # The fallback is explicitly typed and cannot record meal intake.
+            if decision.intent in {'replacement_request','legacy_request'}:
+                # Execute validated recommendation changes directly. Reclassifying
+                # the same rejection through a second model can lose its intent.
                 if context is None:
                     from .messaging.meal_workflow import NoActiveMealPlanContextError
                     raise NoActiveMealPlanContextError('typed recommendation request uses the isolated no-plan processor')
-                semantic=self.owner._reconciler.interpret_semantic(context.world.active_plan.plan,text)
-                if semantic is None or semantic.intent not in {'meal_request','replacement_request','location_question'}:
-                    return self._record(chat,guid,RETRY,context,check)
                 # Legacy non-intake handlers retain their own lifecycle guards.
                 # Do not allow a pending proposal to be modified by recommendation fallback.
                 if context.proposal:
                     return self._record(chat,guid,'Finish or cancel the pending report before changing its recommendation.',context,check)
+                if decision.intent == 'replacement_request':
+                    from .meal_report_structured import MealReportSemanticResult
+                    semantic=MealReportSemanticResult(intent='replacement_request',report_scope='unknown',
+                        replacement_mode=decision.replacement_mode,
+                        replacement_plan_item_ids=tuple(decision.replacement_plan_item_ids),
+                        planned_items=(),additional_foods=(),unresolved_statements=())
+                else:
+                    stage='legacy_interpretation'
+                    semantic=self.owner._reconciler.interpret_semantic(context.world.active_plan.plan,text)
+                    if semantic is None or semantic.intent not in {'meal_request','replacement_request','location_question'}:
+                        raise ContinuationTargetError('legacy_request_semantic_unavailable' if semantic is None
+                                                      else 'legacy_request_intent_mismatch')
                 # Existing non-intake handlers own their GUID transaction.
                 # No English report reconciliation is reachable from this branch.
                 handler={'meal_request':self.owner._handle_meal_request,'replacement_request':self.owner._handle_replacement_request,
@@ -345,6 +412,26 @@ class SemanticContinuationCoordinator:
                     self.connection.execute("INSERT OR IGNORE INTO meal_report_continuation_events VALUES (?,?,?)", (guid,world.state_fingerprint,receipt))
                 return outcome
             if decision.intent not in REPORT_INTENTS:
+                if decision.shake_id and any(s['shake_id']==decision.shake_id and s['shake_slot']=='daily_shakes' for s in world.shakes):
+                    return self._record(chat,guid,'For your Sunday shake total, did you have both, morning only, night only, or neither? Nothing new was logged.',None,check)
+                subject = context or (world.contexts[0] if len(world.contexts) == 1 and not world.shakes else None)
+                if subject and subject.effective_draft:
+                    draft = subject.effective_draft
+                    if any(f.quantity_evidence_json and json.loads(f.quantity_evidence_json).get('approximate_hand_comparison')
+                           for f in draft.planned_items):
+                        names = [subject.world.active_plan.plan.item_for_id(f.plan_item_id).display_name
+                                 for f in draft.planned_items if f.action == 'eaten']
+                        names.extend(f.food_text for f in draft.unplanned_items)
+                        if names:
+                            prompt = (f'If you mean your {subject.world.meal_slot} report, which amount should I change: '
+                                      + ', '.join(names) + '? About how much did you have?')
+                            return self._record(chat,guid,prompt,subject,check,interrupt_proposal=True)
+                if context is not None and context.effective_draft is not None:
+                    return self._record(chat,guid,f'Please clarify the food or amount for your {context.world.meal_slot} report. '
+                        'Tell me a correction or which item to leave out, or say "cancel this report". Nothing new was logged.',context,check)
+                if context is not None:
+                    return self._record(chat,guid,f'I have your {context.world.meal_slot} recommendation. '
+                        'Are you reporting what you ate, changing the meal, or asking a question?',context,check)
                 return self._record(chat,guid,'Please clarify which meal and food or pending action you mean.',context,check)
             selected_targets=[ref.target_fact_id for ref in decision.references]
             if context.proposal and decision.proposal_id is None and not any(selected_targets):
@@ -353,9 +440,10 @@ class SemanticContinuationCoordinator:
                 raise ValueError('continuation requires an existing fact target')
             report = normalize_references(context,decision)
             stage = 'authority_validation'
-            result=validate_report_claims(context.world,BoundSemanticReport(context.world,report),allow_identity_corrections=True,retain_unsupported_quantities=True)
+            result=validate_report_claims(context.world,BoundSemanticReport(context.world,report),allow_identity_corrections=True,retain_unsupported_quantities=True,
+                visual_estimate_message=text)
             if result.rejected:
-                raise ValueError('report authority rejected: '+','.join(sorted({r.reason for r in result.rejected})))
+                raise ContinuationTargetError('report_authority_rejected:'+','.join(sorted({r.reason for r in result.rejected})))
             attempts={u.target_draft_fact_id:u.reference_text for u in report.unresolved if u.target_draft_fact_id}
             result=replace(result,unresolved=tuple(replace(u,reference_text=attempts.get(u.target_draft_fact_id,u.reference_text)) for u in result.unresolved))
             stage = 'draft_preparation'
@@ -379,14 +467,17 @@ class SemanticContinuationCoordinator:
             if historical_receipts:
                 receipt=json.dumps(dict(json.loads(receipt),historical_retrievals=historical_receipts),ensure_ascii=False,sort_keys=True)
             owners=tuple(q.fact_key or q.plan_item_id for q in questions)
-            if not questions and scope!='complete':
+            if not planned and not additional and not questions:
+                questions=(DraftClarification('report_content_required'),)
+                owners=(None,)
+            elif not questions and scope!='complete':
                 questions=(DraftClarification('completion_required'),)
                 owners=(None,)
             stage = 'persistence'
             guard=MealReportStateGuard(context.world.active_plan,chat,context.draft,self.clock,self.calendar,check)
             return self.owner._persist_report_facts(context.world.active_plan,context.draft,planned,additional,questions,guid,chat,
                 report_scope=scope,intent='meal_report',report_state_guard=guard,previous_proposal=context.proposal,
-                draft_prompt=render_questions(context,questions,additional,owners) if questions else None)
+                draft_prompt=render_questions(context,questions,additional,owners,planned=planned) if questions else None)
         except Exception as error:
             from .messaging.meal_workflow import NoActiveMealPlanContextError
             from .earlier_meals import EarlierMealUnresolvedError

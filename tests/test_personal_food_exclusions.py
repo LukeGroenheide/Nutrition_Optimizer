@@ -42,7 +42,7 @@ class PersonalFoodExclusionTests(unittest.TestCase):
 
     def test_selected_dishes_and_all_retained_recipe_identities_are_excluded(self):
         from nutrition_optimizer.personal_foods import _EXCLUDED_MENU_DISHES
-        self.assertEqual(len(_EXCLUDED_MENU_DISHES),25)  # 24 additions plus prior Jackfruit BBQ.
+        self.assertEqual(len(_EXCLUDED_MENU_DISHES),32)  # Prior dishes plus seven tofu dishes.
         for name,identities in _EXCLUDED_MENU_DISHES.items():
             with self.subTest(name=name):
                 self.assertTrue(is_personally_excluded(record(name)))
@@ -54,16 +54,18 @@ class PersonalFoodExclusionTests(unittest.TestCase):
         self.assertTrue(is_personally_excluded(record('Vegetarian Pot Pie')))
         self.assertTrue(is_personally_excluded(record('Plant Based General Tso’s Chicken')))
 
-    def test_tofu_is_eligible_in_real_optimizer(self):
+    def test_tofu_dishes_are_excluded_in_real_optimizer(self):
         tofu=('Dashi Sesame Ginger Roasted Tofu','Green Curried Tofu',
               'Hunan Tofu with Shiitake Mushrooms','Pan Seared Chesapeake Tofu and Tomatoes',
-              'Sesame Broccoli and Tofu','Tofu Sofritas','Vegan Mapo Tofu')
+              'Sesame Broccoli and Tofu','Tofu Sofritas','Vegan Mapo Tofu',
+              'Tofu','New Spicy Tofu Bowl')
         class Menu:
             def __init__(self,name):self.name=name
             def list_current_meal_occurrences(self,service_date,meal=None):
-                return (occurrence(1,record(self.name),meal='lunch'),)
+                return (occurrence(1,record(self.name),meal='lunch'),
+                        occurrence(2,record('Roast Chicken'),meal='lunch'))
         for name in tofu:
             with self.subTest(name=name):
-                self.assertFalse(is_personally_excluded(record(name)))
+                self.assertTrue(is_personally_excluded(record(name)))
                 result=LocalMealOptimizer(Menu(name)).optimize_meal(date(2026,8,25),'lunch',targets(),DailyLedger())
-                self.assertEqual([i.record.name for i in result.items],[name])
+                self.assertEqual([i.record.name for i in result.items],['Roast Chicken'])

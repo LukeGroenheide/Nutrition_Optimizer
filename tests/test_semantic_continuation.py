@@ -107,6 +107,83 @@ class ContinuationTests(unittest.TestCase):
             self.handler().handle(IncomingMessage(guid,text,None,CHAT,False,sent_at=self.f.clock.now()))
         return self.f.sender.calls[-1][1]
     def draft(self):return self.state.list_active_meal_report_drafts(CHAT)[0]
+    def test_unbound_recommendation_request_does_not_deny_existing_plan(self):
+        self.runner.payload=lambda w:turn('legacy_request')
+        reply=self.send('Change that recommendation','unbound-request')
+        self.assertNotIn("don't have an active meal plan",reply)
+        self.assertIn('breakfast',reply)
+        self.assertEqual(self.state.load_meal_report_message_event('unbound-request').outcome_type,'routing_failure')
+        self.assertFalse(self.state.list_active_meal_report_drafts(CHAT))
+        self.assertFalse(self.store.pending(CHAT));self.assertFalse(self.f.intake())
+        self.assertEqual(self.state.load_meal_plan(self.f.active.plan_id).status,'active')
+        calls=len(self.runner.calls)
+        self.assertEqual(self.send('Change that recommendation','unbound-request'),reply)
+        self.assertEqual(len(self.runner.calls),calls)
+
+    def test_unbound_request_with_multiple_meals_preserves_both_contexts(self):
+        lunch=self.state.save_meal_plan(pin_fixture_plan(self.state,MealPlan(DAY,2,(
+            PlannedMealItem(self.f.fixture.resolved('Lunch Rice',meal=2),Decimal('1'),'1 rice'),
+        ))),created_at=T0+timedelta(hours=1))
+        self.runner.payload=lambda w:turn('legacy_request')
+        reply=self.send('Change that recommendation','unbound-multiple')
+        self.assertNotIn("don't have an active meal plan",reply)
+        self.assertIn('breakfast',reply);self.assertIn('lunch',reply)
+        self.assertEqual(self.state.load_meal_report_message_event('unbound-multiple').outcome_type,'ambiguous_meal_context')
+        self.assertEqual(self.state.load_meal_plan(lunch.plan_id).status,'active')
+        self.assertFalse(self.state.list_active_meal_report_drafts(CHAT))
+        self.assertFalse(self.store.pending(CHAT));self.assertFalse(self.f.intake())
+
+    def test_unbound_request_without_active_meals_retains_no_plan_response(self):
+        with self.f.catalog._connection:
+            self.f.catalog._connection.execute("UPDATE meal_plans SET status='superseded'")
+        self.runner.payload=lambda w:turn('legacy_request')
+        reply=self.send('Change that recommendation','unbound-no-plan')
+        self.assertIn("don't have an active meal plan",reply)
+        self.assertFalse(self.f.intake())
+
+    def test_legacy_nonintake_reclassification_failure_is_diagnosed(self):
+        self.runner.payload=lambda w:turn('legacy_request',context(w))
+        self.send('Change that recommendation','legacy-mismatch')
+        diagnostic=self.f.catalog._connection.execute(
+            'SELECT stage,error_code FROM meal_report_continuation_diagnostics WHERE source_event_id=?',
+            ('legacy-mismatch',)).fetchone()
+        self.assertIsNotNone(diagnostic)
+        self.assertEqual(tuple(diagnostic),('legacy_interpretation','legacy_request_intent_mismatch'))
+        self.assertFalse(self.state.list_active_meal_report_drafts(CHAT))
+        self.assertFalse(self.f.intake())
+
+    def test_typed_replacement_cannot_retarget_after_plan_changes_during_inference(self):
+        def output(w):
+            payload=turn('replacement_request',context(w))
+            payload.update(replacement_mode='targeted',replacement_plan_item_ids=['item_1'])
+            return payload
+        self.runner.payload=output
+        self.runner.after=lambda:self.state.save_meal_plan(pin_fixture_plan(self.state,self.f.active.plan),
+            created_at=T0+timedelta(hours=2))
+        self.send('Replace that recommended food','stale-replacement')
+        self.assertNotEqual(self.state.load_active_meal_plan(DAY,1).plan_id,self.f.active.plan_id)
+        self.assertIsNone(self.state.load_meal_recommendation_replacement_dispatch('stale-replacement'))
+        self.assertFalse(self.f.intake());self.assertFalse(self.store.pending(CHAT))
+
+    def test_failed_nonintake_request_does_not_hold_another_meals_confirmation(self):
+        def breakfast(w):
+            c=context(w);egg=food(c,'Scrambled Eggs')
+            return turn('new_report',c,report(claim(egg['food_id'],'eggs','as_recommended',plan_item_id='item_1')),scope='complete')
+        self.runner.payload=breakfast;self.send('I ate the eggs','breakfast-proposal')
+        original=self.store.pending(CHAT)[0]
+        self.state.save_meal_plan(pin_fixture_plan(self.state,MealPlan(DAY,2,(
+            PlannedMealItem(self.f.fixture.resolved('Lunch Rice',meal=2),Decimal('1'),'1 rice'),
+        ))),created_at=T0+timedelta(hours=1))
+        self.runner.payload=lambda w:turn('legacy_request',context(w,'lunch'))
+        self.send('Change the lunch recommendation','lunch-mismatch')
+        row=self.f.catalog._connection.execute(
+            'SELECT proposal_ids_json FROM meal_report_continuation_diagnostics WHERE source_event_id=?',
+            ('lunch-mismatch',)).fetchone()
+        self.assertEqual(json.loads(row[0]),[])
+        self.assertEqual(self.store.load(original.proposal_revision_id).payload_json,original.payload_json)
+        self.assertEqual(self.store.load(original.proposal_revision_id).status,'awaiting_confirmation')
+        self.assertFalse(self.f.intake())
+
     def test_exact_october15_sequence_no_duplicate_or_completion_question(self):
         self.send('I had the recommended amount of eggs and 2 sausages','initial')
         d=self.draft();fid=d.unplanned_items[0].fact_id
@@ -292,7 +369,7 @@ class ContinuationTests(unittest.TestCase):
             c=context(w);return turn('proposal_revision',c,report(claim(food(c,'Scrambled Eggs')['food_id'],'eggs','measure',value='4',unit='oz',plan_item_id='item_1',operation='correction',target_draft_fact_id=target(c,'Scrambled Eggs'))),proposal=c['proposal_id'])
         self.runner.payload=correction;self.send('actually four ounces of eggs','correction')
         revised=self.store.pending(CHAT)[0];self.assertEqual(revised.revision,1);self.assertEqual(revised.previous_revision_id,p.proposal_revision_id)
-        self.assertIn('1/2 × the recommended portion of Scrambled Eggs',revised.confirmation_text);self.assertFalse(self.f.intake())
+        self.assertIn('4 oz Scrambled Eggs',revised.confirmation_text);self.assertFalse(self.f.intake())
         self.send('yes','approval');self.assertEqual(self.f.intake()[0].official_servings,Decimal('1'))
     def test_admission_blocks_racing_yes(self):
         self.runner.payload=lambda w:turn('new_report',context(w),report(claim(food(context(w),'Scrambled Eggs')['food_id'],'eggs','as_recommended',plan_item_id='item_1')),scope='complete')
@@ -345,25 +422,42 @@ class ContinuationTests(unittest.TestCase):
     def test_same_guid_in_flight_does_not_overwrite_the_original_turn(self):
         self.runner.after=lambda:self.send('initial','initial')
         self.send('initial','initial');self.assertEqual(len(self.runner.calls),1);self.assertEqual(len(self.draft().unplanned_items),1)
-    def test_delivered_shake_reminder_is_visible_and_completion_only_proposes(self):
+    def delivered_breakfast_shake(self):
         with self.f.catalog._connection:
-            self.f.catalog._connection.execute("INSERT INTO shake_intake(local_date,shake_slot,chat_guid,reminder_claimed_at,reminder_delivered_at,status) VALUES (?,'breakfast_shake',?,?,?,'pending')",(DAY.isoformat(),CHAT,T0.isoformat(),T0.isoformat()))
             self.f.catalog._connection.execute("UPDATE meal_plans SET status='applied' WHERE plan_id=?",(self.f.active.plan_id,))
-        def answer(world):
-            shake=world['pending_shakes'][0]
-            self.assertEqual(shake['reminder_text'],'Drink a shake')
-            self.assertEqual(shake['reminder_delivered_at'],T0.isoformat())
-            return turn('shake_confirmation',shake=shake['shake_id'])
-        self.runner.payload=answer
-        self.send('done','reminder-completion')
-        self.assertEqual(self.state.load_shake(DAY,'breakfast_shake')['status'],'pending')
-        self.assertEqual(len(self.store.pending(CHAT)),1)
-        self.assertEqual(self.store.pending(CHAT)[0].payload['consumption_kind'],'shake')
+        self.assertTrue(self.state.claim_shake_reminder(self.f.active.plan_id,CHAT,claimed_at=T0))
+        self.state.mark_shake_reminder_delivered(self.f.active.plan_id,CHAT,delivered_at=T0)
+
+    def test_done_after_delivered_shake_reminder_logs_once_without_a_proposal(self):
+        self.delivered_breakfast_shake()
+        self.assertEqual(self.send('Done!','reminder-completion'),'Logged your breakfast shake.')
+        shake=self.state.load_shake(DAY,'breakfast_shake')
+        self.assertEqual((shake['status'],shake['resolution_source_event_id']),('confirmed','reminder-completion'))
+        self.assertEqual(tuple(shake[x] for x in ('calories_kcal','protein_g','carbohydrates_g','fat_g')),('580','23','116','3'))
+        self.assertEqual(self.state.load_meal_report_message_event('reminder-completion').outcome_type,'final_application')
+        self.assertFalse(self.store.pending(CHAT))
         self.assertFalse(self.f.intake())
-        calls=len(self.runner.calls)
-        self.send('done','reminder-completion')
-        self.assertEqual(len(self.runner.calls),calls)
-        self.assertEqual(len(self.store.pending(CHAT)),1)
+        self.assertEqual(self.send('Done!','reminder-completion'),'Logged your breakfast shake.')
+        self.assertFalse(self.runner.calls)
+        self.assertEqual(self.state.load_actual_daily_nutrients(DAY).calories_kcal,580)
+
+    def test_done_sent_before_reminder_does_not_log_shake(self):
+        self.delivered_breakfast_shake()
+        self.runner.payload=lambda w:turn('unresolved')
+        self.handler().handle(IncomingMessage('delayed-done','done',None,CHAT,False,sent_at=T0-timedelta(seconds=1)))
+        self.assertEqual(self.state.load_shake(DAY,'breakfast_shake')['status'],'pending')
+        self.assertFalse(self.store.pending(CHAT))
+
+    def test_done_with_a_competing_meal_routes_normally(self):
+        self.delivered_breakfast_shake()
+        self.state.save_meal_plan(pin_fixture_plan(self.state,MealPlan(DAY,2,(
+            PlannedMealItem(self.f.fixture.resolved('Lunch Rice',meal=2),Decimal('1'),'1 rice'),
+        ))),created_at=T0)
+        self.runner.payload=lambda w:turn('unresolved')
+        self.send('done','competing-done')
+        self.assertEqual(len(self.runner.calls),1)
+        self.assertEqual(self.state.load_shake(DAY,'breakfast_shake')['status'],'pending')
+        self.assertFalse(self.store.pending(CHAT))
 
     def test_claimed_only_reminder_is_not_presented_as_delivered(self):
         with self.f.catalog._connection:
@@ -417,7 +511,9 @@ class ContinuationTests(unittest.TestCase):
         self.runner.payload=lambda w:turn('new_report',context(w),report(claim(food(context(w),'Breakfast Potatoes')['food_id'],'potatoes','count',value='2',text='two potatoes')),scope='complete')
         reply=self.send('two potatoes','count')
         d=self.draft();self.assertEqual(d.unplanned_items[0].identity_status,'resolved');self.assertEqual(d.unplanned_items[0].quantity_status,'unresolved')
-        self.assertIn('labeled serving amount',reply);self.assertNotIn('ounce',reply.lower())
+        self.assertIn('menu serving is 4 Ounce',reply)
+        self.assertIn('amount in that listed unit',reply)
+        self.assertNotIn('two potatoes =',reply)
         self.assertNotIn('Anything else',reply);self.assertFalse(self.store.pending(CHAT))
         self.runner.payload=lambda w:turn('clarification',context(w),report(claim(food(context(w),'Breakfast Potatoes')['food_id'],'potatoes','measure',value='4',unit='oz',target_draft_fact_id=target(context(w),'potatoes'))))
         self.send('four ounces','measure');self.assertTrue(self.store.pending(CHAT));self.assertFalse(self.f.intake())

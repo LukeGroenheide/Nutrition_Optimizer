@@ -324,7 +324,7 @@ class DailySummaryWorkflowTests(unittest.TestCase):
         self.assertIn('Did you drink your dinner shake?', f.trace()['outgoing'][0]['text'])
         self.assertEqual(f.trace()['after']['business']['daily_summary_dispatches'][0]['status'], 'waiting')
         f.process.side_effect = self.shake_response('shake_confirmation')
-        f.send('done', 'shake-report')
+        f.send('I drank the dinner shake', 'shake-report')
         f.process.side_effect = f.infer
         self.assertFalse(any('Daily summary' in e['text'] for e in f.trace()['outgoing']))
         self.assertEqual(f.trace()['after']['business']['shake_intake'][0]['status'], 'pending')
@@ -359,6 +359,24 @@ class DailySummaryWorkflowTests(unittest.TestCase):
         self.assertEqual(f.trace()['after']['business']['shake_intake'][0]['status'], 'skipped')
         self.assertIn('Daily summary', f.trace()['outgoing'][-1]['text'])
         self.assertEqual(f.trace()['after']['business']['accepted_intake_entries'], intake)
+
+    def test_done_logs_the_dinner_shake_and_releases_waiting_summary_once(self):
+        f = self.f
+        self.seed_dinner()
+        f.tick('21:30:00')
+        f.send('done', 'finish-shake')
+        trace = f.trace()
+        self.assertEqual(trace['outgoing'][0]['text'], 'Logged your dinner shake.')
+        self.assertIn('Daily summary', trace['outgoing'][1]['text'])
+        self.assertEqual(trace['model_calls'], 0)
+        self.assertEqual(trace['after']['business']['shake_intake'][0]['status'], 'confirmed')
+        self.assertEqual(trace['after']['business']['daily_summary_dispatches'][0]['status'], 'delivered')
+        self.assertFalse(trace['after']['business']['meal_report_proposals'])
+        f.subject = Lab(f.run)
+        f.send('done', 'finish-shake')
+        replay = f.trace()
+        self.assertFalse(any('Daily summary' in event['text'] for event in replay['outgoing']))
+        self.assertEqual(replay['after']['business']['shake_intake'], trace['after']['business']['shake_intake'])
 
     def test_after_midnight_confirmation_uses_original_day_and_leaves_today_independent(self):
         f = self.f

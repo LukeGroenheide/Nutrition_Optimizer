@@ -8,7 +8,7 @@ while continuous foods use the configured serving grid.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, replace, field
 from datetime import date, datetime
 from decimal import Decimal
 from fractions import Fraction
@@ -286,6 +286,7 @@ class MealRecommendation:
     objective_score: Decimal
     diagnostics: MealOptimizationDiagnostics
     catalog_generation: MealCatalogGeneration | None = None
+    objective_policy: MealOptimizationPolicy | None = field(default=None,compare=False,repr=False)
 
     def __post_init__(self) -> None:
         if not isinstance(self.service_date, date) or isinstance(self.service_date, datetime):
@@ -637,6 +638,7 @@ def optimize_meal(
         projected_daily_total=daily_total,
         projected_balance=projected_balance,
         objective_score=best.score,
+        objective_policy=active_policy,
         diagnostics=_diagnostics(
             len(occurrences), len(candidates), exclusion_counts, evaluated,
             baseline, stage_fraction, outcome,
@@ -702,6 +704,13 @@ def _objective(
     item_count: int,
 ) -> Decimal:
     score = policy.complexity_penalty * Decimal(item_count)
+    for _,term in _nutrient_objective_terms(meal_nutrition,current_balance,targets,stage_fraction,policy):
+        score += term
+    return score
+
+
+def _nutrient_objective_terms(meal_nutrition, current_balance, targets, stage_fraction, policy):
+    """The optimizer's ordered nutritional costs, shared with its explanations."""
     for field_name in _REQUIRED_NUTRIENTS:
         remaining = getattr(current_balance.remaining, field_name)
         contribution = getattr(meal_nutrition, field_name)
@@ -712,7 +721,7 @@ def _objective(
         deficit = max(desired - contribution, _ZERO)
         overshoot = max(contribution - desired, _ZERO)
         normalizer = target if target > _ZERO else _ONE
-        score += weight * (
+        yield field_name, weight * (
             policy.deficit_penalty * deficit + policy.overshoot_penalty * overshoot
         ) / normalizer
     fiber_minimum = targets.minimums.dietary_fiber_g
@@ -721,13 +730,12 @@ def _objective(
         contribution = meal_nutrition.dietary_fiber_g
         assert fiber_deficit is not None and contribution is not None
         desired = fiber_deficit * stage_fraction
-        score += (
+        yield 'dietary_fiber_g', (
             policy.weights.dietary_fiber_g
             * policy.deficit_penalty
             * max(desired - contribution, _ZERO)
             / (fiber_minimum if fiber_minimum > _ZERO else _ONE)
         )
-    return score
 
 
 def _no_recommendation(

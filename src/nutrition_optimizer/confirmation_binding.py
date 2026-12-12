@@ -69,7 +69,7 @@ def binding_reasons(con, proposal, presentation, now, *, explicit_target=False):
         reasons.append('proposal_not_bound')
     # A shake prompt that appeared after this confirmation can own the same yes/no
     # channel. Merely retaining an earlier pending action is not a new conflict.
-    if proposal.presented_at and not (proposal.payload.get('consumption_kind') == 'shake' and explicit_target):
+    if proposal.presented_at and not proposal.payload.get('shake_day') and not (proposal.payload.get('consumption_kind') == 'shake' and explicit_target):
         own_shake = proposal.payload.get('shake_slot') if proposal.payload.get('consumption_kind') == 'shake' else None
         conflict=con.execute('''SELECT 1 FROM shake_intake WHERE chat_guid=? AND local_date=?
             AND status='pending' AND julianday(COALESCE(reminder_delivered_at,reminder_claimed_at))
@@ -200,7 +200,8 @@ def actionable_presentations(con, chat, now):
         AND r.payload_hash=p.payload_hash AND r.display_hash=p.display_hash
         AND r.conflict_reason IS NULL AND r.interrupted_by_source_event_id IS NULL
         AND ((COALESCE(json_extract(p.payload_json,'$.consumption_kind'),'meal')='meal' AND m.status='active')
-          OR (json_extract(p.payload_json,'$.consumption_kind')='shake' AND EXISTS (
+          OR (json_extract(p.payload_json,'$.consumption_kind')='shake' AND (json_extract(p.payload_json,'$.shake_day')=1 OR EXISTS (
             SELECT 1 FROM shake_intake s WHERE s.chat_guid=p.chat_guid AND s.local_date=p.local_date
-              AND s.shake_slot=json_extract(p.payload_json,'$.shake_slot') AND s.status='pending')))''',
+              AND ((s.shake_slot=json_extract(p.payload_json,'$.shake_slot') AND s.status='pending')
+                OR json_extract(p.payload_json,'$.shake_day')=1)))))''',
         (chat,now.isoformat())).fetchall()

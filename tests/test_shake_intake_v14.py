@@ -159,12 +159,34 @@ class ShakeIntakeV14Tests(unittest.TestCase):
         ))
         self.assertEqual([text for _, text in self.sender.calls].count("Drink a shake"), 2)
 
-    def test_brunch_produces_no_reminder(self) -> None:
+    def test_brunch_produces_one_morning_shake_reminder(self) -> None:
         completed, application = self._applied(2, "Chicken", slot="brunch")
         result = MealReportConversationResult("applied", completed, "Meal logged.", application)
         with patch.object(self.handler.conversation_orchestrator, "process", return_value=result):
             self.handler.handle(self._message("brunch-report", "ate it"))
-        self.assertNotIn("Drink a shake", [text for _, text in self.sender.calls])
+        self.assertEqual([text for _, text in self.sender.calls].count('Drink a shake'),1)
+        self.assertIsNotNone(self.state.load_shake(DAY,'breakfast_shake')['reminder_delivered_at'])
+        self._report_and_confirm_shake('brunch-shake','I had my breakfast shake')
+        self.assertEqual(self.state.load_shake(DAY,'breakfast_shake')['status'],'confirmed')
+
+    def test_scheduler_recovery_claims_missing_reminder_once(self):
+        from nutrition_optimizer.shake_reminders import recover_shake_reminders
+        self._applied(2,'Chicken',slot='brunch')
+        clock=NutritionApplicationClock(lambda:NOW)
+        recover_shake_reminders(self.state,self.sender,CHAT,clock)
+        recover_shake_reminders(self.state,self.sender,CHAT,clock)
+        self.assertEqual([text for _,text in self.sender.calls].count('Drink a shake'),1)
+        self.assertIsNotNone(self.state.load_shake(DAY,'breakfast_shake')['reminder_delivered_at'])
+
+    def test_scheduler_recovery_never_retries_uncertain_reminder(self):
+        from nutrition_optimizer.shake_reminders import recover_shake_reminders
+        self._applied(2,'Chicken',slot='brunch')
+        clock=NutritionApplicationClock(lambda:NOW)
+        with patch.object(self.sender,'send_text',side_effect=RuntimeError('uncertain')) as send:
+            with self.assertRaises(RuntimeError):recover_shake_reminders(self.state,self.sender,CHAT,clock)
+            recover_shake_reminders(self.state,self.sender,CHAT,clock)
+            self.assertEqual(send.call_count,1)
+        self.assertIsNone(self.state.load_shake(DAY,'breakfast_shake')['reminder_delivered_at'])
 
     def test_applied_guid_replay_recovers_unsent_reminder_once(self) -> None:
         completed, _ = self._applied(1, "Eggs")

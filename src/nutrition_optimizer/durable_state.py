@@ -1000,6 +1000,30 @@ class DurableMealState:
         ):
             raise MealReportDraftConflictError("frozen meal report context is no longer reportable")
 
+    def rejected_meal_source_identities(self, plan_id):
+        """Explicit meal-chain rejections; later positive requests can reverse them."""
+        rows=self._connection().execute("""
+            WITH RECURSIVE chain(plan_id) AS (
+                SELECT ? UNION SELECT r.prior_plan_id FROM meal_recommendation_replacements r
+                JOIN chain c ON r.replacement_plan_id=c.plan_id)
+            SELECT r.rowid AS sequence,i.source_kind,i.source_value,1 AS rejected
+            FROM meal_recommendation_replacements r
+            JOIN chain c ON c.plan_id=r.replacement_plan_id
+            JOIN meal_recommendation_replacement_rejections x USING(source_event_id)
+            JOIN meal_plan_items i ON i.plan_id=r.prior_plan_id AND i.plan_item_id=x.plan_item_id
+            WHERE r.request_kind='rejection'
+            UNION ALL
+            SELECT r.rowid,f.source_kind,f.source_value,0
+            FROM meal_recommendation_replacements r
+            JOIN chain c ON c.plan_id=r.replacement_plan_id
+            JOIN meal_recommendation_replacement_requested_foods f USING(source_event_id)
+            WHERE r.request_kind='meal_request' ORDER BY sequence,rejected""",(plan_id,))
+        excluded=set()
+        for _,kind,value,rejected in rows:
+            if rejected:excluded.add((kind,value))
+            else:excluded.discard((kind,value))
+        return excluded
+
     def _save_presentation_binding(
         self,
         connection: sqlite3.Connection,
@@ -1019,6 +1043,34 @@ class DurableMealState:
             tuple(value.food.occurrence for value in plan.items),
         )
         freeze_plan_availability(connection, plan_id, generation=plan.catalog_generation)
+        if item.priority is not None:
+            connection.execute("""CREATE TABLE IF NOT EXISTS meal_plan_item_priorities (
+                plan_id TEXT NOT NULL,plan_item_id TEXT NOT NULL,
+                label TEXT NOT NULL CHECK(label IN ('high','medium','low')),score TEXT NOT NULL,
+                created_at TEXT NOT NULL,PRIMARY KEY(plan_id,plan_item_id),
+                FOREIGN KEY(plan_id,plan_item_id) REFERENCES meal_plan_items(plan_id,plan_item_id))""")
+            connection.execute("""CREATE TRIGGER IF NOT EXISTS immutable_meal_priority
+                BEFORE UPDATE ON meal_plan_item_priorities BEGIN
+                SELECT RAISE(ABORT,'recommendation priority is immutable'); END""")
+            connection.execute("""CREATE TRIGGER IF NOT EXISTS retain_meal_priority
+                BEFORE DELETE ON meal_plan_item_priorities BEGIN
+                SELECT RAISE(ABORT,'recommendation priority must be retained'); END""")
+            connection.execute('INSERT INTO meal_plan_item_priorities VALUES (?,?,?,?,?)',
+                (plan_id,item_id,item.priority,str(item.priority_score),_timestamp_text(timestamp)))
+            if item.priority_reason is not None:
+                connection.execute("""CREATE TABLE IF NOT EXISTS meal_plan_item_priority_reasons (
+                    plan_id TEXT NOT NULL,plan_item_id TEXT NOT NULL,
+                    reason TEXT NOT NULL CHECK(length(trim(reason)) BETWEEN 1 AND 160),
+                    PRIMARY KEY(plan_id,plan_item_id),
+                    FOREIGN KEY(plan_id,plan_item_id) REFERENCES meal_plan_item_priorities(plan_id,plan_item_id))""")
+                connection.execute("""CREATE TRIGGER IF NOT EXISTS immutable_meal_priority_reason
+                    BEFORE UPDATE ON meal_plan_item_priority_reasons BEGIN
+                    SELECT RAISE(ABORT,'recommendation priority reason is immutable'); END""")
+                connection.execute("""CREATE TRIGGER IF NOT EXISTS retain_meal_priority_reason
+                    BEFORE DELETE ON meal_plan_item_priority_reasons BEGIN
+                    SELECT RAISE(ABORT,'recommendation priority reason must be retained'); END""")
+                connection.execute('INSERT INTO meal_plan_item_priority_reasons VALUES (?,?,?)',
+                    (plan_id,item_id,item.priority_reason))
         binding = item.presentation_binding
         if binding is None:
             return  # Legacy/manual plans have no inferred presentation authority.
@@ -1028,6 +1080,20 @@ class DurableMealState:
             "(plan_id, plan_item_id, binding_json, created_at) VALUES (?, ?, ?, ?)",
             (plan_id, item_id, binding.to_json(), _timestamp_text(timestamp)),
         )
+
+    def _load_priority(self,plan_id,item_id):
+        con=self._connection()
+        if not con.execute("SELECT 1 FROM sqlite_master WHERE name='meal_plan_item_priorities'").fetchone():
+            return None,None,None
+        row=con.execute('SELECT label,score FROM meal_plan_item_priorities WHERE plan_id=? AND plan_item_id=?',
+            (plan_id,item_id)).fetchone()
+        if row is None:return None,None,None
+        reason=None
+        if con.execute("SELECT 1 FROM sqlite_master WHERE name='meal_plan_item_priority_reasons'").fetchone():
+            value=con.execute('SELECT reason FROM meal_plan_item_priority_reasons WHERE plan_id=? AND plan_item_id=?',
+                (plan_id,item_id)).fetchone()
+            reason=value[0] if value else None
+        return row[0],Decimal(row[1]),reason
 
     def _load_presentation_binding(self, plan_id: str, item_id: str) -> PresentationBinding | None:
         row = self._connection().execute(
@@ -2583,6 +2649,7 @@ class DurableMealState:
                         str(item_row["natural_quantity_text"]),
                         item_row["display_food_name"],
                         self._load_presentation_binding(plan_id, item_row["plan_item_id"]),
+                        *self._load_priority(plan_id,item_row["plan_item_id"]),
                     )
                 )
             return PersistedMealPlan(
@@ -3391,6 +3458,7 @@ class DurableMealState:
         source_event_id: str,
         reply_text: str,
         processed_at: datetime | None = None,
+        conversation_check=None,
     ) -> MealReportMessageEvent:
         """Cancel an obsolete open draft without attaching it to another plan."""
 
@@ -3410,6 +3478,8 @@ class DurableMealState:
                 self._validate_existing_message_event(event, draft.chat_guid, draft.plan_id)
                 connection.rollback()
                 return event
+            if conversation_check is not None:
+                conversation_check()
             cancelled = connection.execute(
                 """
                 UPDATE meal_report_drafts
@@ -4102,7 +4172,7 @@ class DurableMealState:
         *,
         claimed_at: datetime | None = None,
     ) -> bool:
-        """Claim the one send attempt for an applied breakfast/dinner plan.
+        """Claim one weekday/Saturday post-meal reminder (Sunday reviews both at night).
 
         The claim commits before transport delivery. The outbound transport
         has no idempotency key, so an uncertain send cannot safely be retried.
@@ -4118,10 +4188,12 @@ class DurableMealState:
                 """
                 INSERT OR IGNORE INTO shake_intake
                     (local_date, shake_slot, chat_guid, reminder_claimed_at, status)
-                SELECT service_date, meal_slot || '_shake', ?, ?, 'pending'
+                SELECT service_date, CASE WHEN meal_slot='brunch' THEN 'breakfast_shake'
+                    ELSE meal_slot || '_shake' END, ?, ?, 'pending'
                 FROM meal_plans
                 WHERE plan_id = ? AND status = 'applied'
-                  AND meal_slot IN ('breakfast', 'dinner')
+                  AND meal_slot IN ('breakfast', 'brunch', 'dinner')
+                  AND strftime('%w',service_date) != '0'
                 """,
                 (chat_guid, _timestamp_text(timestamp), plan_id),
             )
@@ -4143,7 +4215,8 @@ class DurableMealState:
                 UPDATE shake_intake SET reminder_delivered_at = ?
                 WHERE chat_guid = ? AND reminder_delivered_at IS NULL
                   AND (local_date, shake_slot) IN (
-                    SELECT service_date, meal_slot || '_shake' FROM meal_plans
+                    SELECT service_date, CASE WHEN meal_slot='brunch' THEN 'breakfast_shake'
+                        ELSE meal_slot || '_shake' END FROM meal_plans
                     WHERE plan_id = ? AND status = 'applied'
                   )
                 """,
@@ -4213,15 +4286,13 @@ class DurableMealState:
                 if replay["chat_guid"] != chat_guid:
                     raise MealReportApplicationError("shake source event belongs to another chat")
                 return replay
+            from .shake_proposal import SHAKE_DEFINITION, SHAKE_FIELDS
+            nutrition = tuple(SHAKE_DEFINITION[field] if confirmed else None for field in SHAKE_FIELDS)
             values = (
                 "confirmed" if confirmed else "skipped",
                 _timestamp_text(timestamp),
                 source_event_id,
-                "Serious Mass Chocolate shake" if confirmed else None,
-                "580" if confirmed else None,
-                "23" if confirmed else None,
-                "116" if confirmed else None,
-                "3" if confirmed else None,
+                *nutrition,
                 local_date.isoformat(),
                 shake_slot,
                 chat_guid,
@@ -4299,6 +4370,8 @@ class DurableMealState:
         self,
         persisted_plan: PersistedMealPlan,
         report: ReconciledMealReport,
+        *,
+        allow_confirmable_visual_estimates: bool = False,
     ) -> tuple[tuple[ResolvedFood, Decimal, IntakeOrigin, str, str | None, str | None], ...]:
         accepted: list[tuple[ResolvedFood, Decimal, IntakeOrigin, str, str | None, str | None]] = []
         for eaten in report.eaten_items:
@@ -4321,7 +4394,7 @@ class DurableMealState:
             if unplanned.resolved_food is None or unplanned.official_servings is None:
                 raise MealReportApplicationError("unplanned intake is not fully resolved")
             assert unplanned.quantity_source is not None
-            if unplanned.quantity_source == "explicit_semantic_estimate":
+            if unplanned.quantity_source == "explicit_semantic_estimate" and not allow_confirmable_visual_estimates:
                 raise MealReportApplicationError(
                     "semantic quantity estimates are not authoritative for intake"
                 )
@@ -5326,6 +5399,9 @@ def _same_plan(left: MealPlan, right: MealPlan) -> bool:
         and left_item.recommended_official_servings == right_item.recommended_official_servings
         and left_item.natural_quantity_text == right_item.natural_quantity_text
         and left_item.display_food_name == right_item.display_food_name
+        and left_item.priority == right_item.priority
+        and left_item.priority_score == right_item.priority_score
+        and left_item.priority_reason == right_item.priority_reason
         and left_item.presentation_binding == right_item.presentation_binding
         and _same_food(left_item.food, right_item.food)
         for left_item, right_item in zip(left.items, right.items, strict=True)

@@ -1,13 +1,76 @@
-"""Fixed shake consumption uses the shared immutable proposal/approval boundary."""
+"""Fixed shake consumption, with direct completion of a delivered reminder."""
 from datetime import datetime, time, timedelta
 from uuid import uuid4
 
 from .application_clock import NUTRITION_APPLICATION_TIMEZONE
 from .durable_state import MealReportApplicationError
 
-# Existing approved definition, unchanged. Frozen into each consumption proposal.
+# Approved macros shared by direct logging and frozen proposals.
 SHAKE_DEFINITION = dict(product_name='Serious Mass Chocolate shake', calories_kcal='580',
                         protein_g='23', carbohydrates_g='116', fat_g='3')
+SHAKE_FIELDS = ('product_name', 'calories_kcal', 'protein_g', 'carbohydrates_g', 'fat_g')
+
+
+def _applied_meal_origin(con, day, slot):
+    return con.execute('''SELECT plan_id FROM meal_plans WHERE service_date=? AND status='applied'
+        AND (meal_slot=? OR (?='breakfast' AND meal_slot='brunch'))
+        ORDER BY created_at,plan_id LIMIT 1''', (day.isoformat(), slot, slot)).fetchone()
+
+
+def complete_shake_reminder(state, *, chat, guid, now, calendar):
+    """Handle a bare completion only while one delivered reminder owns the turn."""
+    con = state._connection()
+    day = now.date()
+    pending = state.pending_shakes(day, chat)
+    if len(pending) != 1 or day.weekday() == 6:
+        return None
+    slot = pending[0]
+    reply = f"Logged your {slot.removesuffix('_shake')} shake."
+
+    class ReminderNotActionable(Exception):
+        pass
+
+    def check_and_record():
+        # resolve_shake runs this guard and the intake update in one write transaction.
+        ingress = con.execute('''SELECT sent_at, received_at, reply_to_guid FROM confirmation_ingress
+            WHERE source_event_id=? AND chat_guid=?''', (guid, chat)).fetchone()
+        subject = state.load_shake(day, slot)
+        if (not ingress or not ingress['sent_at'] or ingress['reply_to_guid'] or not subject
+                or state.pending_shakes(day, chat) != (slot,) or not subject['reminder_delivered_at']):
+            raise ReminderNotActionable
+        delivered = datetime.fromisoformat(subject['reminder_delivered_at'])
+        sent = datetime.fromisoformat(ingress['sent_at'])
+        received = datetime.fromisoformat(ingress['received_at'])
+        if not delivered < sent <= received <= now or sent.astimezone(NUTRITION_APPLICATION_TIMEZONE).date() != day:
+            raise ReminderNotActionable
+        plans = (state.list_reportable_active_meal_plans(day, calendar, evaluated_at=now)
+                 if calendar else state.list_active_meal_plans(day))
+        if plans or con.execute('''SELECT 1 FROM meal_report_proposals WHERE chat_guid=?
+            AND status='awaiting_confirmation' AND julianday(expires_at)>julianday(?)''',
+            (chat, now.isoformat())).fetchone():
+            raise ReminderNotActionable
+        if state.load_shake_for_source_event(guid) is not None or con.execute('''SELECT 1 FROM meal_report_message_events
+            WHERE source_event_id=? OR (chat_guid=? AND julianday(processed_at)>julianday(?))''',
+            (guid, chat, delivered.isoformat())).fetchone() or con.execute(
+                'SELECT 1 FROM meal_report_continuation_admissions WHERE chat_guid=? AND julianday(expires_at)>julianday(?)',
+                (chat, now.isoformat())).fetchone():
+            raise ReminderNotActionable
+        origin = _applied_meal_origin(con, day, slot.removesuffix('_shake'))
+        if origin is None:
+            raise ReminderNotActionable
+        con.execute('''INSERT INTO meal_report_applications(source_event_id,plan_id,applied_at,application_kind)
+            VALUES(?,?,?,'shake')''', (guid, origin[0], now.isoformat()))
+        con.execute('''INSERT INTO meal_report_message_events
+            (source_event_id,chat_guid,outcome_type,plan_id,application_source_event_id,intent,reply_text,processed_at)
+            VALUES(?,?,'final_application',?,?,'meal_report',?,?)''',
+            (guid, chat, origin[0], guid, reply, now.isoformat()))
+
+    try:
+        state.resolve_shake(day, slot, chat, guid, confirmed=True, resolved_at=now,
+                            conversation_check=check_and_record)
+    except ReminderNotActionable:
+        return None
+    return reply
 
 
 def freeze_shake(store, *, chat_guid, shake_slot, source_event_id, clock, check=None, service_date=None):
@@ -39,7 +102,7 @@ def freeze_shake(store, *, chat_guid, shake_slot, source_event_id, clock, check=
             reply=proposal.confirmation_text if proposal.payload.get('consumption_kind')=='shake' else 'Finish or cancel the pending meal report before reporting this shake.'
             event=store._event(source_event_id,chat_guid,proposal,reply,'proposal_blocked',now)
             con.commit(); return ProposalTurn(event,proposal)
-        origin=con.execute("SELECT plan_id FROM meal_plans WHERE service_date=? AND meal_slot=? AND status='applied' ORDER BY created_at,plan_id LIMIT 1",(day.isoformat(),slot)).fetchone()
+        origin = _applied_meal_origin(con, day, slot)
         if origin is None:
             raise MealReportApplicationError('pending shake lacks its applied meal origin')
         revision=str(uuid4()); subject_hash=fingerprint(dict(local_date=day,shake_slot=shake_slot,chat_guid=chat_guid,definition=SHAKE_DEFINITION))
@@ -78,7 +141,7 @@ def commit_shake(store, proposal, guid, now):
     if con.execute('''UPDATE shake_intake SET status='confirmed',resolved_at=?,resolution_source_event_id=?,
             product_name=?,calories_kcal=?,protein_g=?,carbohydrates_g=?,fat_g=?
             WHERE local_date=? AND shake_slot=? AND chat_guid=? AND status='pending' ''',
-            (now.isoformat(),guid,*(data['definition'][k] for k in ('product_name','calories_kcal','protein_g','carbohydrates_g','fat_g')),
+            (now.isoformat(),guid,*(data['definition'][k] for k in SHAKE_FIELDS),
              data['local_date'],data['shake_slot'],proposal.chat_guid)).rowcount!=1:
         raise MealReportApplicationError('shake is no longer pending')
     con.execute("UPDATE meal_report_proposals SET status='committed',resolved_at=?,confirmation_source_event_id=?,application_source_event_id=? WHERE proposal_revision_id=? AND status='awaiting_confirmation'",(now.isoformat(),guid,guid,proposal.proposal_revision_id))

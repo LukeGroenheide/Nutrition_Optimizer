@@ -145,12 +145,13 @@ def missing_catalog_prompt(plan,facts):
     lines=[]
     for fact in facts:
         if fact.historical_offer is None or fact.identity_status!='unresolved':continue
-        prefix=f'“{fact.food_text}” is not in the authoritative candidate set for {plan.meal_slot}. '
+        prefix=f'I couldn\'t match “{fact.food_text}” to the saved {plan.meal_slot} menu. '
         if fact.identity_unresolved_reason=='unknown_preparation':
             lines.append(prefix+'Its preparation is unknown. I have kept the reported amount and have not logged it.')
         elif fact.historical_offer.choices:
             choices='; '.join(f'{c.name} ({c.serving_text or "historical nutrition record"}; {c.historical_date})' for c in fact.historical_offer.choices)
             lines.append(prefix+'Historical nutrition choices: '+choices+'. Which exact recipe matches what you ate? I have kept the reported amount and have not logged it.')
         else:
-            lines.append(prefix+'No verified matching historical nutrition record was found. I have kept the reported amount and have not logged it.')
+            lines.append(prefix+'No verified matching historical nutrition record was found. I have kept the reported amount and have not logged it. '
+                         'Tell me the correct menu item, ask me to leave this item out, or say "cancel this report".')
     return '\n'.join(lines) or None

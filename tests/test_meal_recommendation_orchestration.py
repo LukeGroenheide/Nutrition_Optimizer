@@ -326,7 +326,7 @@ class MealRecommendationOrchestrationTests(unittest.TestCase):
         self.assertEqual(len(semantic.calls), 1)
         self.assertEqual(
             prepared.message,
-            "For dinner, get:\n- roasted sausage, greens, and beans — about 2 scoops or 1 ladle",
+            "For dinner, get:\n- roasted sausage, greens, and beans — about 2 scoops or 1 ladle (priority: high — helps close today's protein gap)\nPriority reflects nutritional impact for this meal.",
         )
         recommendation_item = prepared.recommendation.items[0]
         rendering = prepared.rendering.renderings[0]

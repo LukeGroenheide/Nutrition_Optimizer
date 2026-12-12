@@ -96,7 +96,7 @@ class ScheduledMealOpportunity:
 # current FD cache semantics map Hope's Sunday brunch to fd:2.
 _WEEKDAY_RECOMMENDATION_OPPORTUNITIES = (
     ScheduledMealOpportunity(1, time(7, 30), "breakfast"),
-    ScheduledMealOpportunity(2, time(11, 30), "lunch"),
+    ScheduledMealOpportunity(2, time(10, 30), "lunch"),
     ScheduledMealOpportunity(3, time(17), "dinner"),
 )
 _SATURDAY_RECOMMENDATION_OPPORTUNITIES = (
@@ -377,6 +377,7 @@ class RecommendationScheduler:
         is_known_delivery_failure: Callable[[BaseException], bool] | None = None,
         logger: logging.Logger | None = None,
         daily_summary_dispatcher=None,
+        shake_reminder_recovery=None,
     ) -> None:
         if not isinstance(state, DurableMealState):
             raise TypeError("state must be a DurableMealState")
@@ -400,6 +401,7 @@ class RecommendationScheduler:
             raise TypeError("is_known_delivery_failure must be callable")
         self._state = state
         self._daily_summary_dispatcher = daily_summary_dispatcher
+        self._shake_reminder_recovery = shake_reminder_recovery
         self._schedule = schedule or DEFAULT_RECOMMENDATION_DISPATCH_SCHEDULE
         self._service_calendar = service_calendar
         self._clock = clock or DEFAULT_NUTRITION_APPLICATION_CLOCK
@@ -464,6 +466,8 @@ class RecommendationScheduler:
             for opportunity in self._schedule.opportunities_for(service_date)
         )
         self._state.expire_scheduled_recoveries(self._clock.now())
+        if self._shake_reminder_recovery is not None:
+            self._shake_reminder_recovery()
         return RecommendationSchedulerRunResult(
             local_now, stale_retirement, decisions, self._state.unresolved_scheduled_recoveries(),
             self._daily_summary_dispatcher.run_once() if self._daily_summary_dispatcher else ()

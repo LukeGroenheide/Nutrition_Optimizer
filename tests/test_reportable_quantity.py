@@ -292,3 +292,143 @@ class QuantityControlTests(QuantityFixture):
         envelope['payload']['reportable_units'][0]['official_servings_per_unit']['numerator']='99'
         encoded=json.dumps(envelope['payload'],sort_keys=True,separators=(',',':'));envelope['sha256']=hashlib.sha256(encoded.encode()).hexdigest()
         with self.assertRaises(ValueError):PresentationBinding.from_json(json.dumps(envelope))
+
+
+class HandComparisonTests(QuantityFixture):
+    def test_half_palm_of_two_palms_is_quarter_not_half_the_plan(self):
+        self.save('Braised Vegetables','2',descriptive='About 2 palm-sized pieces; each is thumb-thick.')
+        self.output('Braised Vegetables',quantity('visual','0.5','palm','only half my palm'))
+        reply=self.send('The veggies only covered half my palm. That was all.', 'report')
+        proposal=self.store.pending(CHAT)[0]
+        fact=proposal.payload['planned'][0]
+        self.assertIn('about a quarter of the suggested portion',reply)
+        self.assertEqual(Decimal(fact['official_servings']),Decimal('0.5'))
+        self.assertEqual(fact['original_quantity_text'],'only half my palm')
+        self.assertEqual(json.loads(fact['quantity_evidence_json'])['authority_kind'],'visual_comparison')
+        self.assertFalse(self.f.intake())
+        self.send('yes','confirm')
+        self.send('yes','confirm')
+        self.assertEqual([entry.official_servings for entry in self.f.intake()],[Decimal('0.5')])
+
+    def test_correction_retains_the_estimate_and_original_report_wording(self):
+        self.save('Scrambled Eggs',descriptive='About two palm-sized mounds')
+        self.output('Scrambled Eggs',quantity('visual','1','palm','a palm'))
+        self.send('a palm of eggs','report')
+        self.output('Scrambled Eggs',quantity('visual','0.5','palm','half my palm'),existing=True,operation='correction')
+        reply=self.send('actually half my palm','revise')
+        self.assertIn('about a quarter',reply)
+        fact=self.store.pending(CHAT)[0].payload['planned'][0]
+        self.assertEqual(json.loads(fact['quantity_evidence_json'])['expression']['text'],'half my palm')
+        self.send('yes','approve')
+        self.assertTrue(json.loads(self.f.intake()[0].quantity_evidence_json)['approximate_hand_comparison'])
+
+    def test_intake_evidence_follows_food_when_report_order_is_reversed(self):
+        self.f.save(self.item('Scrambled Eggs',descriptive='About two fist-sized mounds'),
+                    self.item('Braised Vegetables',descriptive='About two palm-sized pieces'))
+        def reverse_order(w):
+            c=context(w)
+            return decision(c, [
+                reference(c,['Braised Vegetables'],wording='veggies',planned='item_2',
+                          q=quantity('visual','0.5','palm','half my palm')),
+                reference(c,['Scrambled Eggs'],wording='eggs',planned='item_1',
+                          q=quantity('visual','1','fist','one fist'))],scope='complete')
+        self.runner.payload=reverse_order
+        self.send('half my palm of veggies and one fist of eggs','report')
+        self.send('yes','approve')
+        evidence={row.plan_item_id:json.loads(row.quantity_evidence_json) for row in self.f.intake()}
+        self.assertEqual(evidence['item_1']['expression']['text'],'one fist')
+        self.assertEqual(evidence['item_2']['expression']['text'],'half my palm')
+        for key,proof in evidence.items():
+            self.assertEqual(key,proof['baseline']['plan_item_id'])
+
+    def test_mismatched_body_reference_stays_in_draft(self):
+        self.save('Scrambled Eggs','1.75',descriptive='About two fist-sized mounds')
+        self.output('Scrambled Eggs',quantity('visual','0.5','palm','about half a palm'))
+        self.send('about half a palm of eggs','report')
+        self.assertFalse(self.store.pending(CHAT))
+        self.assertEqual(self.draft().planned_items[0].original_quantity_text,'about half a palm')
+
+    def test_vague_followup_cannot_confirm_previous_estimate(self):
+        self.save('Scrambled Eggs',descriptive='About two fist-sized mounds')
+        self.output('Scrambled Eggs',quantity('visual','1','fist','a fist'))
+        self.send('a fist of eggs total','report')
+        self.runner.payload=lambda w:decision(context(w),intent='unresolved')
+        self.assertIn('Scrambled Eggs',self.send('actually a bit less','correction'))
+        self.send('yes','ambiguous-yes')
+        self.assertFalse(self.f.intake())
+
+    def test_compare_against_food_only(self):
+        from nutrition_optimizer.visual_comparison import anchor
+        for descriptor,expected in [
+            ('About 1½ closed-fist-sized mounds in total; a fist means a closed fist.',('fist',Fraction(3,2))),
+            ('About a fist-and-a-half-sized mound',('fist',Fraction(3,2))),
+            ('About a two-fist-sized mound on the plate',('fist',2)),
+            ('roughly a palm-sized piece',('palm',1)),
+            ('About a stack roughly the size of two closed fists side by side.',('fist',2)),
+            ('about one fist-sized ladle',None),
+            ('about one ladle with a bowl the size of your fist',None),
+            ('about one or two palm-sized pieces',None),
+            ('about two handfuls',None),
+        ]:
+            with self.subTest(descriptor=descriptor):
+                self.assertEqual(anchor(self.item('Scrambled Eggs',descriptive=descriptor).presentation_binding),expected)
+
+
+class AdditionalVisualEstimateTests(QuantityFixture):
+    def test_visual_estimate_preserves_other_food_and_requires_approval(self):
+        self.save('Scrambled Eggs')
+        def report(w):
+            c = context(w)
+            self.assertTrue(food(c, 'Braised Vegetables')['visual_serving_estimate_allowed'])
+            return decision(c, [
+                reference(c, ['Whole Rolls'], q=quantity('count', '2', None, 'two')),
+                reference(c, ['Braised Vegetables'],
+                          q=quantity('visual_serving_estimate', '0.75', 'palm', 'covered half my palm')),
+            ], scope='complete')
+        self.runner.payload = report
+        reply = self.send('Two rolls and the veggies covered half my palm. That was all.', 'report')
+        self.assertIn('2 × Whole Rolls', reply)
+        self.assertIn('about 3 oz Braised Vegetables (visual estimate)', reply)
+        self.assertFalse(self.f.intake())
+        self.send('yes', 'approval')
+        self.send('yes', 'approval')
+        entries = {item.record.name: item for item in self.f.intake()}
+        self.assertEqual(set(entries), {'Braised Vegetables', 'Whole Rolls'})
+        veg = entries['Braised Vegetables']
+        self.assertEqual(veg.official_servings, Decimal('0.75'))
+        self.assertEqual(veg.quantity_source, 'explicit_semantic_estimate')
+        evidence = json.loads(veg.quantity_evidence_json)
+        self.assertEqual(evidence['expression']['text'], 'covered half my palm')
+
+    def test_estimate_can_use_wording_from_the_existing_draft(self):
+        self.save('Scrambled Eggs')
+        def report(w):
+            c = context(w)
+            return decision(c, [reference(c, ['Braised Vegetables'], wording='Braised Vegetables',
+                q=quantity('visual', '1', 'fist', 'a fist-sized mound'))], scope='complete')
+        self.runner.payload = report
+        self.send('I ate a fist-sized mound of veggies.', 'report')
+        self.assertFalse(self.store.pending(CHAT))
+        def estimate(w):
+            c = context(w)
+            return decision(c, [reference(c, ['Braised Vegetables'], existing=stable(c, 'Braised Vegetables'),
+                q=quantity('visual_serving_estimate', '1.25', 'fist', 'a fist-sized mound'))],
+                intent='clarification', scope='complete')
+        self.runner.payload = estimate
+        self.assertIn('about 5 oz Braised Vegetables (visual estimate)', self.send('Can you estimate it?', 'estimate'))
+        self.assertFalse(self.f.intake())
+        self.send('yes', 'approval')
+        self.assertEqual(self.f.intake()[0].official_servings, Decimal('1.25'))
+
+    def test_unspoken_visual_and_count_based_food_stay_unresolved(self):
+        self.save('Scrambled Eggs')
+        self.runner.payload = lambda w: decision(context(w), [
+            reference(context(w), ['Braised Vegetables'],
+                      q=quantity('visual_serving_estimate', '1', 'palm', 'a palm')),
+            reference(context(w), ['Whole Rolls'],
+                      q=quantity('visual_serving_estimate', '1', 'fist', 'a fist of rolls')),
+        ], scope='complete')
+        reply = self.send('Some vegetables and a fist of rolls.', 'report')
+        self.assertIn('clarification', reply)
+        self.assertFalse(self.store.pending(CHAT))
+        self.assertFalse(self.f.intake())

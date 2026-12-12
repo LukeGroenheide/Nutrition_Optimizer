@@ -641,6 +641,7 @@ class MealRecommendationOrchestrator:
             _planned_item_source_identity(prior_plan.plan.item_for_id(item_id))
             for item_id in rejected_ids
         }
+        rejected_identities |= self._state.rejected_meal_source_identities(prior_plan.plan_id)
         prior_identities = {
             _planned_item_source_identity(item) for item in prior_plan.plan.items
         }
@@ -649,6 +650,7 @@ class MealRecommendationOrchestrator:
             _recommended_item_from_planned(item)
             for item in prior_plan.plan.items
             if prior_plan.plan.item_id(item) not in rejected_id_set
+            and _planned_item_source_identity(item) not in rejected_identities
             and selection.generation is not None
             and self._catalog.generation_contains_occurrence(selection.generation, item.food.occurrence)
         )
@@ -675,7 +677,7 @@ class MealRecommendationOrchestrator:
                     # Exclude every old identity while preserving retained
                     # exact items directly.  The changed portion must be a
                     # genuinely new authoritative current-menu food.
-                    excluded_source_identities=prior_identities,
+                    excluded_source_identities=prior_identities | rejected_identities,
                 )
                 if residual.is_recommendation:
                     recommendation = _combine_replacement_recommendation(
@@ -772,6 +774,7 @@ class MealRecommendationOrchestrator:
         selection = self._catalog.select_current_meal(service_date, canonical_meal)
         current_ledger = self._state.load_optimizer_ledger(service_date,canonical_meal)
         requested_source_identities = {food.source_identity for food in requested}
+        prior_rejections = self._state.rejected_meal_source_identities(prior_plan.plan_id) - requested_source_identities
         prior_identities = {
             _planned_item_source_identity(item) for item in prior_plan.plan.items
         }
@@ -791,6 +794,7 @@ class MealRecommendationOrchestrator:
             )
             for item in prior_plan.plan.items
             if _planned_item_source_identity(item) not in requested_source_identities
+            and _planned_item_source_identity(item) not in prior_rejections
             and (identity := (
                 item.food.source_identifier.kind,
                 item.food.source_identifier.value,
@@ -819,7 +823,7 @@ class MealRecommendationOrchestrator:
                     # The retained values are contributed directly, so only a
                     # specifically requested old identity may be considered
                     # by the residual optimizer.
-                    excluded_source_identities=prior_identities - requested_source_identities,
+                    excluded_source_identities=(prior_identities | self._state.rejected_meal_source_identities(prior_plan.plan_id)) - requested_source_identities,
                     required_foods=requested,
                 )
                 if residual.is_recommendation:
@@ -852,7 +856,8 @@ class MealRecommendationOrchestrator:
             # food. A targeted request may reuse non-requested food only in
             # this one fallback calculation.
             excluded_source_identities=(
-                prior_identities - requested_source_identities if whole_meal else ()
+                (self._state.rejected_meal_source_identities(prior_plan.plan_id) - requested_source_identities) |
+                (prior_identities - requested_source_identities if whole_meal else set())
             ),
             required_foods=requested,
         )
@@ -1367,6 +1372,7 @@ def _combine_replacement_recommendation(
         objective_score=residual.objective_score,
         diagnostics=residual.diagnostics,
         catalog_generation=residual.catalog_generation,
+        objective_policy=residual.objective_policy,
     )
 
 

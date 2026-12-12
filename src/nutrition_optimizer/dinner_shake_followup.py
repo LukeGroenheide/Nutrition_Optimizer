@@ -1,5 +1,5 @@
 """One durable evening nudge; frozen proposals keep their real approval protocol."""
-from datetime import datetime
+from datetime import date, datetime
 from uuid import uuid4
 
 from .application_clock import NUTRITION_APPLICATION_TIMEZONE
@@ -71,8 +71,13 @@ class DinnerShakeFollowup:
         proposal = None
         try:
             con.execute('BEGIN IMMEDIATE')
+            sunday=date.fromisoformat(day).weekday()==6
             subject = con.execute("""SELECT status FROM shake_intake WHERE local_date=?
-                AND chat_guid=? AND shake_slot='dinner_shake'""", (day,self.chat)).fetchone()
+                AND chat_guid=? AND (shake_slot='dinner_shake' OR ?) AND status='pending'""", (day,self.chat,sunday)).fetchone()
+            if sunday:
+                from .sunday_shakes import subjects
+                if any(r is None or r['status']=='pending' for r in subjects(self.state,date.fromisoformat(day),self.chat)):
+                    subject={'status':'pending'}
             prior = latest_followup(self.state, day, self.chat)
             if prior and prior['status'] in {'delivered','cancelled','sending'}:
                 con.rollback()
@@ -84,7 +89,8 @@ class DinnerShakeFollowup:
                 return None
             proposals = [p for p in store.pending(self.chat)
                 if p.payload.get('consumption_kind')=='shake'
-                and p.payload['local_date']==day and p.payload['shake_slot']=='dinner_shake'
+                and p.payload['local_date']==day
+                and (bool(p.payload.get('shake_day')) if sunday else p.payload['shake_slot']=='dinner_shake')
                 and datetime.fromisoformat(p.expires_at)>now]
             if len(proposals)>1:
                 con.rollback()  # Do not choose among competing confirmations.
@@ -95,7 +101,8 @@ class DinnerShakeFollowup:
                 con.execute("UPDATE dinner_shake_followups SET status='cancelled' WHERE local_date=? AND chat_guid=?",(day,self.chat))
                 con.commit()  # A retry must never switch a frozen message to another target.
                 return None
-            message = prior['message'] if prior else (proposal.confirmation_text if proposal else QUESTION)
+            from .sunday_shakes import QUESTION as SUNDAY_QUESTION
+            message = prior['message'] if prior else (proposal.confirmation_text if proposal else (SUNDAY_QUESTION if sunday else QUESTION))
             token = prior['delivery_token'] if prior else str(uuid4())
             if not prior:
                 con.execute('''INSERT INTO dinner_shake_followups

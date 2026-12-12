@@ -72,9 +72,11 @@ def compose_scheduler(catalog, outbound_sender, *, environ=None, clock=None, tas
     renderer = RecommendedPortionRenderer(
         OpenClawRecommendedPortionRenderer.from_env(environ, runner=task_runner)).with_cache(catalog._connection)
     from ..daily_summary import DailySummaryDispatcher
+    from ..shake_reminders import recover_shake_reminders
     state = DurableMealState(catalog, clock=application_clock)
     return RecommendationScheduler(
         state,
+        shake_reminder_recovery=lambda:recover_shake_reminders(state,outbound_sender,config.expected_chat_guid,application_clock),
         daily_summary_dispatcher=DailySummaryDispatcher(state,outbound_sender,config.expected_chat_guid,
             application_clock,lambda: load_production_daily_targets(environ)),
         clock=application_clock,

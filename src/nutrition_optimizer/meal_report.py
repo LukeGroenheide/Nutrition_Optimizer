@@ -66,8 +66,19 @@ class PlannedMealItem:
     natural_quantity_text: str
     display_food_name: str | None = None
     presentation_binding: PresentationBinding | None = None
+    priority: str | None = None
+    priority_score: Decimal | None = None
+    priority_reason: str | None = None
 
     def __post_init__(self) -> None:
+        if self.priority_reason is not None:
+            if self.priority is None or not isinstance(self.priority_reason,str) or not self.priority_reason.strip() or len(self.priority_reason)>160:
+                raise ValueError('invalid recommendation priority reason')
+        if (self.priority is None)!=(self.priority_score is None):
+            raise ValueError('priority label and score must be supplied together')
+        if self.priority is not None and (self.priority not in {'high','medium','low'}
+            or not isinstance(self.priority_score,Decimal) or not self.priority_score.is_finite()):
+            raise ValueError('invalid recommendation priority')
         if not isinstance(self.food, ResolvedFood):
             raise TypeError("food must be a ResolvedFood")
         _positive_decimal(self.recommended_official_servings, "recommended_official_servings")

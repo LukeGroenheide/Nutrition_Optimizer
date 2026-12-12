@@ -5,15 +5,15 @@ Nutrition_Optimizer is a personal dining recommendation and meal-reporting syste
 ## What it does
 
 - Refreshes a local SQLite cache of Hope Dining menus and official FDMealPlanner nutrition facts.
-- Schedules breakfast, lunch, dinner, or Sunday brunch recommendations when the dining calendar and current menu allow them.
+- Schedules recommendations against published menus. Lunch and Sunday brunch are scheduled for 10:30 a.m. Detroit time.
 - Sends recommendations and receives conversational meal reports through an optional BlueBubbles messaging integration.
-- Shows human-friendly visual portions while retaining exact official-serving quantities for calculation and persistence.
-- Supports plan-relative reports such as “I ate everything you recommended,” with clarification for uncertain exceptions and explicit confirmation before intake commits.
+- Shows visual portion cues and explains which foods contribute the most toward the meal’s nutrition targets.
+- Accepts meal reports in counts, supported household units, fractions of a recommendation, or familiar hand-size descriptions. A report can combine recommended foods with other foods from that meal’s menu.
 - Answers recommendation questions without treating them as consumption reports, and uses the optimizer for requested meal changes.
-- Sends an evening summary separating food versus goals, shake extras, and total intake.
+- Sends a daily summary of confirmed intake against goals, rounding displayed amounts to one decimal place. Food fiber is shown separately.
 - Provides a disposable terminal field lab using the production pipeline, real OpenClaw interpretation, simulated time, checkpoints, and recorded message transport.
 - Applies a narrow personal food policy to recommendation candidates, including explicit exclusions and a separately marked derived estimate.
-- Tracks confirmed meals and shakes in actual daily nutrient totals.
+- Records fixed shakes from an unambiguous “done” reply to a delivered reminder. On Sundays, an evening check-in covers both shakes together.
 
 ## Why I built it
 
@@ -34,14 +34,14 @@ flowchart TD
     I --> D
 ```
 
-The local catalog is the source for menu eligibility and official nutrition snapshots. The optimizer computes a meal from configured targets and authoritative intake, then persists the plan before delivery.
+The local catalog is the source for menu eligibility and official nutrition snapshots. The optimizer computes a meal from configured targets and confirmed food intake, then persists the plan before delivery.
 
-For an incoming report, Nutrition_Optimizer prepares a bounded task, meal context, and response schema. OpenClaw invokes a configurable semantic model, which returns a structured interpretation; the deterministic boundaries do not depend on a particular model. Deterministic Python validates food identity, menu eligibility, and authoritative quantities before calculating nutrition, freezing a proposal, and committing intake only after valid confirmation. Python owns targets, recommendation logic, and persisted application state. **The LLM interprets; Python decides what is valid and what gets recorded.** This lets users report meals conversationally while keeping nutrition calculations and state changes under explicit, testable rules.
+For an incoming report, Nutrition_Optimizer supplies OpenClaw with meal context and a response schema. OpenClaw interprets the wording and can propose a rough, food-specific serving estimate. Python validates the food and portion evidence, calculates nutrition from the source serving, and freezes the proposed meal report for confirmation. The approval binds to the exact proposal shown and commits it once.
 
 ## Key engineering decisions
 
 - **Fail-closed interpretation:** unsupported or ambiguous meal reports trigger clarification instead of silently creating intake.
-- **Exact quantity versus presentation:** nutrition calculations use authoritative serving quantities, while visual portion descriptions help users judge portions and remain presentation-only unless they have a validated reversible mapping to those quantities.
+- **Portion provenance.** A report can compare a fist or palm against a matching cue shown in the recommendation. For an identified off-plan menu food with a supported weight or cup serving, the bot can propose a food-specific estimate. It labels the estimate before confirmation and retains the original wording.
 - **Source-aware personal estimates:** an approved per-item estimate can be stored as a separate, parent-linked snapshot without changing the official menu record.
 - **Independent meal contexts:** plans and report drafts are scoped to a specific date, meal, and chat so one meal's report cannot accidentally modify another.
 - **Separate shake accounting:** confirmed shakes count toward actual daily nutrition totals, but are excluded from meal recommendation calculations so drinking a shake does not shrink later meals and skipping one does not enlarge them.
@@ -49,11 +49,10 @@ For an incoming report, Nutrition_Optimizer prepares a bounded task, meal contex
 
 ## Example workflow
 
-1. A breakfast timer uses the current menu and configured targets to recommend a meal, such as eggs, oatmeal, and fruit.
-2. The user replies, “I ate the eggs and half the oatmeal; I skipped the fruit.”
-3. The semantic layer proposes the foods and quantities expressed in that message.
-4. Python validates each proposal against the active breakfast plan and official serving definitions, then asks for clarification if anything remains uncertain.
-5. The application presents the proposed intake for confirmation. A valid approval commits it once; later recommendations use confirmed meal intake. Unresolved earlier delivered meals must be resolved first. Actual daily totals also include separately confirmed shake intake.
+1. The lunch timer recommends a meal from the current menu. Each item can show a visual portion cue and a short explanation of its priority.
+2. The user replies, “I ate half the recommended rice, two rolls, and a palm-sized amount of roasted vegetables. That was everything.”
+3. The bot resolves the referenced foods and preserves the quantities it can verify. If it can reasonably estimate the vegetables from the description and the published serving, it shows the amount as a visual estimate. If it needs clarification, it keeps the other details in the draft.
+4. The user confirms the proposed meal. Later recommendations use the confirmed meal intake, and daily totals include confirmed shakes.
 
 This example is synthetic; no personal messages or contacts are included in the repository.
 
@@ -63,7 +62,7 @@ Python 3.12+, SQLite, systemd timers for the personal deployment, FDMealPlanner 
 
 ## Local development
 
-A fresh clone can run the core tests and initialize an empty database without BlueBubbles, OpenClaw, or a personal server. From the repository root:
+A fresh clone can run the core tests and initialize an empty database without BlueBubbles, OpenClaw, or a personal server. Run these commands from the repository root.
 
 ```sh
 python3 -m venv .venv
@@ -86,6 +85,6 @@ The files in `systemd/` reflect the original personal host paths and service acc
 
 ## Project status
 
-Personal production project with ongoing adversarial and user-led field testing. Nutrition_Optimizer is deployed for one personal workflow and demonstrates a working end-to-end system with tested authority boundaries.
+I run Nutrition_Optimizer for my own meals. This repository demonstrates how the menu, optimizer, conversational reports, and delivery safeguards work together. Campus data and the default schedule reflect my Hope College setup.
 
 The public history contains curated source snapshots. Private development history, personal field-test conversations, saved runs, runtime databases, credentials, and deployment receipts are not published. Production release verification remains attached to its original local source and database history; publishing a snapshot does not deploy it.

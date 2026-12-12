@@ -578,6 +578,8 @@ def meal_plan_from_recommendation(
         request = _render_request_for_item(recommendation_item)
         _validate_final_rendering(rendering, request)
 
+    from .recommendation_priority import priority_details
+    priority_values=iter(priority_details(recommendation))
     planned_items = tuple(
         PlannedMealItem(
             food=_resolved_food_for_item(recommendation_item),
@@ -587,6 +589,7 @@ def meal_plan_from_recommendation(
             natural_quantity_text=rendering.natural_quantity_text,
             display_food_name=rendering.natural_display_name,
             presentation_binding=_freeze_rendering(recommendation_item, rendering),
+            **dict(zip(('priority','priority_score','priority_reason'),next(priority_values))),
         )
         for recommendation_item, rendering in zip(
             recommendation.items,
@@ -634,9 +637,11 @@ def format_meal_message(plan: MealPlan) -> str:
     lines = [f"For {meal_name}, get:"]
     for item in plan.items:
         quantity = item.natural_quantity_text.strip()
+        explanation=f" — {item.priority_reason}" if item.priority_reason else ""
+        priority = f" (priority: {item.priority}{explanation})" if item.priority is not None else ""
         binding = item.presentation_binding
         if binding is not None and binding.format_version >= 2 and binding.kind == PresentationKind.DESCRIPTIVE_ONLY:
-            lines.append(f"- {item.display_name.casefold()} — {quantity}")
+            lines.append(f"- {item.display_name.casefold()} — {quantity}{priority}")
             continue
         # Accepted practical descriptors are intentionally food-free (for
         # example, "about 2 scoops or 1 ladle"). Add the Python-owned official
@@ -644,7 +649,9 @@ def format_meal_message(plan: MealPlan) -> str:
         # stored presentation phrase or any authoritative quantity.
         if not _contains_identity_token(quantity, item.display_name):
             quantity = f"{quantity} of {item.display_name.casefold()}"
-        lines.append(f"- {quantity}")
+        lines.append(f"- {quantity}{priority}")
+    if any(item.priority for item in plan.items):
+        lines.append("Priority reflects nutritional impact for this meal.")
     return "\n".join(lines)
 
 

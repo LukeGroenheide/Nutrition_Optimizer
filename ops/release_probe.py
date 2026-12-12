@@ -50,7 +50,14 @@ def main():
                    'test_menu_cache_maintenance', 'test_recommendation_recovery_migration',
                    'test_daily_summary', 'test_dinner_shake_followup', 'test_ai_portions',
                    'test_semantic_continuation', 'test_semantic_continuity',
-                   'test_standard_volume_reports', 'test_optimizer_shake_budget')
+                   'test_typed_recommendation_changes', 'test_recommendation_scheduler',
+                   'test_clarification_recovery', 'test_shake_intake_v14', 'test_sunday_shakes',
+                   'test_quantity_unit_contract', 'test_recommendation_priority', 'test_rejection_chain',
+                   'test_completion_fact_contract',
+                   'test_uncertain_food_reports',
+                   'test_current_question_targets',
+                   'test_priority_explanations',
+                   'test_physical_quantity_clarification', 'test_standard_volume_reports', 'test_optimizer_shake_budget')
         suite = unittest.defaultTestLoader.loadTestsFromNames(['tests.' + m for m in modules])
         result = unittest.TextTestRunner(verbosity=1).run(suite)
         raise SystemExit(0 if result.wasSuccessful() and not result.skipped else 1)

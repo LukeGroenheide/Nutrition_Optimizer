@@ -15,7 +15,7 @@ import logging
 from pathlib import Path
 import re
 import sys
-from typing import Protocol
+from typing import Literal, Protocol
 
 from ..application_clock import (
     DEFAULT_NUTRITION_APPLICATION_CLOCK,
@@ -522,7 +522,7 @@ class ConversationalMealReportMessageHandler:
         if self._shake_state is not None:
             from ..confirmation_binding import admit_confirmation
             admit_confirmation(self._shake_state._connection(), message, self.conversation_orchestrator._clock.now())
-        if self._handle_shake_reply(chat_guid, source_event_id, message.text):
+        if self._handle_shake_reply(chat_guid, source_event_id, message):
             return True
         try:
             result = self.conversation_orchestrator.process(
@@ -641,7 +641,7 @@ class ConversationalMealReportMessageHandler:
             transport_guid=_confirmation_transport_guid(delivery))
 
     def _handle_shake_reply(
-        self, chat_guid: str, source_event_id: str, user_text: str
+        self, chat_guid: str, source_event_id: str, message: IncomingMessage
     ) -> bool:
         state = self._shake_state
         if state is None:
@@ -660,6 +660,15 @@ class ConversationalMealReportMessageHandler:
                 _shake_acknowledgment(str(replay["shake_slot"]), replay["status"] == "confirmed"),
             )
             return True
+        user_text = message.text
+        assert isinstance(user_text, str)
+        if user_text.strip().rstrip('.!').casefold() == 'done' and not message.confirmation_metadata_error:
+            from ..shake_proposal import complete_shake_reminder
+            reply = complete_shake_reminder(state, chat=chat_guid, guid=source_event_id,
+                now=self.conversation_orchestrator._clock.now(), calendar=self.context_resolver._service_calendar)
+            if reply is not None:
+                self._send_reply(chat_guid, reply)
+                return True
         if state._connection().execute(
             "SELECT 1 FROM meal_report_proposals WHERE chat_guid=? AND status='awaiting_confirmation' LIMIT 1", (chat_guid,)
         ).fetchone():
@@ -729,11 +738,12 @@ class ConversationalMealReportMessageHandler:
         source_event_id: str,
     ) -> bool:
         if self._no_active_meal_request_processor is None:
+            outcome_type, reply_text = self._unresolved_meal_request_outcome(source_event_id)
             replay = self.conversation_orchestrator.record_pre_route_outcome(
                 chat_guid=chat_guid,
                 source_event_id=source_event_id,
-                outcome_type="no_reportable_context",
-                reply_text=NO_ACTIVE_MEAL_PLAN_REPLY_TEXT,
+                outcome_type=outcome_type,
+                reply_text=reply_text,
             )
             self._send_reply(chat_guid, replay.message)
             return True
@@ -752,11 +762,12 @@ class ConversationalMealReportMessageHandler:
             )
             raise MealWorkflowMessageError("no-active meal request processing failed") from None
         if result is None:
+            outcome_type, reply_text = self._unresolved_meal_request_outcome(source_event_id)
             replay = self.conversation_orchestrator.record_pre_route_outcome(
                 chat_guid=chat_guid,
                 source_event_id=source_event_id,
-                outcome_type="no_reportable_context",
-                reply_text=NO_ACTIVE_MEAL_PLAN_REPLY_TEXT,
+                outcome_type=outcome_type,
+                reply_text=reply_text,
             )
             self._send_reply(chat_guid, replay.message)
             return True
@@ -770,6 +781,24 @@ class ConversationalMealReportMessageHandler:
             self._send_reply(chat_guid, replay.message)
             return True
         return self._complete_no_active_meal_request(chat_guid, result)
+
+    def _unresolved_meal_request_outcome(
+        self, source_event_id: str,
+    ) -> tuple[Literal["no_reportable_context", "ambiguous_meal_context", "routing_failure"], str]:
+        # An unbound semantic request can reach this route even when delivered
+        # recommendations exist. Missing model ownership is not missing state.
+        # Keep valid new-meal requests on their existing path; never guess a
+        # replacement context or change a report to repair an omitted target.
+        try:
+            plan = self.context_resolver.resolve(source_event_id)
+        except NoActiveMealPlanContextError:
+            return "no_reportable_context", NO_ACTIVE_MEAL_PLAN_REPLY_TEXT
+        except AmbiguousMealPlanContextError as error:
+            meals = " or ".join(error.meal_slots)
+            return "ambiguous_meal_context", (f"Which recommendation do you mean: {meals}?" if meals else
+                    "Which meal recommendation do you mean?")
+        return "routing_failure", (f"I still have your {plan.meal_slot} recommendation. "
+                "What would you like to change or ask about it?")
 
     def _complete_no_active_meal_request(
         self,

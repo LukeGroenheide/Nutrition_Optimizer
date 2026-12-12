@@ -6,7 +6,7 @@ This documents the host-specific controller in `ops/release.py`. It depends on a
 
 One operator, the existing `luke` service account, Python environment, SQLite database, cursor and five systemd units. A release may fast-forward application source and apply an additive migration that preserves every existing row and schema object. Existing schema must be v24 at initial adoption. No dependency installation, environment edits, unit changes, model changes, provider changes, live test messages, cursor resets or intake writes belong to this command.
 
-Dependency/unit/configuration changes, non-additive migrations and unresolved message outcomes require a separate change review. There is no force flag. The catalog still owns migration logic; this tool invokes it explicitly, in an isolated subprocess, only if schema version changes. Changing application constructor behavior is outside this release-only change.
+Dependency/unit/configuration changes, non-additive migrations and unresolved message outcomes require a separate change review. The runtime fingerprint follows virtual-environment interpreter symlinks, so a system Python patch can require a reviewed baseline update before an application release. There is no force flag. The catalog still owns migration logic; this tool invokes it explicitly, in an isolated subprocess, only if schema version changes. Changing application constructor behavior is outside this release-only change.
 
 ## Ordinary deployment
 
@@ -58,7 +58,9 @@ sudo /usr/local/sbin/nutrition-release status
 sudo /usr/local/sbin/nutrition-release recover
 ```
 
-Recovery never resumes services. After verifying the recorded original source, database integrity, unchanged cursor, no unknown sends, empty provider queue and natural drain, the operator may resume the **restored** runtime in this order:
+Recovery leaves services stopped. The controller can deploy a new candidate from a verified, unexposed stopped recovery if the checkout still matches the recorded base and all application units and processes are quiescent. The normal acceptance, delivery guards, backup, rehearsal, and `DEPLOY` prompt still apply.
+
+To resume the restored runtime, verify the original source, database integrity, unchanged cursor, empty provider queue, and natural drain. Then start the units in this order.
 
 ```bash
 sudo systemctl start nutrition-menu-refresh.timer

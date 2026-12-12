@@ -33,6 +33,9 @@ def compatible_quantity(fact, candidate):
         return None
     evidence = json.loads(fact.quantity_evidence_json)
     expression, old_unit = evidence['expression'], evidence.get('unit')
+    if old_unit is None and expression.get('kind')=='measure' and expression.get('unit') in _PORTABLE_UNITS:
+        from .meal_report_whole_message import SemanticQuantity
+        return SemanticQuantity.model_validate(expression)
     if old_unit is None or old_unit['normalized_unit'] not in _PORTABLE_UNITS or old_unit['kind'] == 'calibrated_visual':
         return None
     unit = next((u for u in candidate.reportable_units
@@ -79,22 +82,32 @@ def evidence_for_claim(world, claim, target, outcome):
     if exact is not None:
         from .exact_quantity import ratio_data, baseline
         proof.update(version=2,exact_official_servings=ratio_data(exact),authority_kind=outcome.authority)
-        if item is not None and q.kind in {'as_recommended','fraction_of_recommended','recommendation_relative'}:
+        if item is not None and (q.kind in {'as_recommended','fraction_of_recommended','recommendation_relative'} or outcome.authority == 'visual_comparison'):
             from .meal_report_proposal import fingerprint
             frozen=dict(plan_id=world.active_plan.plan_id,plan_item_id=item.plan_item_id,
                 exact_official_servings=ratio_data(baseline(item.item)),food=food_dependency(candidate))
             frozen['baseline_id']='baseline_'+fingerprint(frozen)
             proof['baseline']=frozen
+            from .visual_comparison import anchor
+            if anchor(item.presentation_binding):
+                proof['approximate_hand_comparison'] = True
         elif prior and prior.get('baseline'):
             proof['baseline']=prior['baseline']
+            if prior.get('approximate_hand_comparison'):
+                proof['approximate_hand_comparison'] = True
     return json.dumps(proof,sort_keys=True,separators=(',', ':'))
 
 
 def validate_fact_evidence(fact, food, binding=None, plan_id=None):
     """Recheck frozen proof at proposal creation and immediately before commit."""
-    if fact.quantity_evidence_json is None:
+    proof = json.loads(fact.quantity_evidence_json) if fact.quantity_evidence_json else None
+    if fact.quantity_source == 'explicit_semantic_estimate' and (
+        proof is None or proof.get('version') != 2 or proof.get('authority_kind') != 'visual_serving_estimate'
+        or proof['expression']['kind'] != 'visual_serving_estimate'
+    ):
+        raise ValueError('estimate lacks confirmable visual evidence')
+    if proof is None:
         return  # Archival/manual facts retain their pre-existing semantics.
-    proof=json.loads(fact.quantity_evidence_json)
     if proof.get('version') not in {1,2}:
         raise ValueError('unsupported quantity evidence codec')
     dependency=dict(provider=food.record.provenance.provider,source_kind=food.source_identifier.kind,
@@ -117,10 +130,25 @@ def validate_fact_evidence(fact, food, binding=None, plan_id=None):
         elif unit.official_servings_per_unit!=1/Fraction(food.record.serving.quantity) or unit.source_unit!=food.record.serving.unit:
             raise ValueError('source unit proof differs from authoritative serving')
     expression=proof['expression'];kind=expression['kind']
-    if kind in {'count','measure','presentation_unit'}:
+    if kind == 'visual_serving_estimate':
+        from .meal_report_whole_message import SemanticQuantity
+        from .visual_comparison import visual_serving_estimate_allowed
+        from .quantity_units import source_units
+        from .portion_interpretation import MAX_OFFICIAL_SERVING_MULTIPLIER
+        estimate = SemanticQuantity.model_validate(expression)
+        units = source_units(food.source_identifier, food.record.serving, food.nutrition_snapshot_id,
+                             food.content_signature)
+        if (binding is not None or getattr(fact, 'plan_item_id', None) is not None
+            or fact.historical_offer is not None or fact.quantity_source != 'explicit_semantic_estimate'
+            or proof.get('authority_kind') != 'visual_serving_estimate'
+            or unit is not None or not visual_serving_estimate_allowed(units)
+            or estimate.text != fact.quantity_text or exact != Fraction(estimate.value)
+            or exact > Fraction(MAX_OFFICIAL_SERVING_MULTIPLIER)):
+            raise ValueError('invalid confirmable visual serving estimate')
+    elif kind in {'count','measure','presentation_unit'}:
         if unit is None or Fraction(expression['value'])*unit.official_servings_per_unit!=exact:
             raise ValueError('reported unit expression differs from exact quantity')
-    elif kind in {'as_recommended','fraction_of_recommended','recommendation_relative'}:
+    elif kind in {'as_recommended','fraction_of_recommended','recommendation_relative'} or (kind == 'visual' and binding and binding.kind.value == 'descriptive_only'):
         frozen=proof.get('baseline')
         if binding is None or frozen is None or frozen['plan_id']!=plan_id or frozen['plan_item_id']!=fact.plan_item_id:
             raise ValueError('recommendation proof has no matching baseline')
@@ -132,7 +160,11 @@ def validate_fact_evidence(fact, food, binding=None, plan_id=None):
         if expected is None:
             from .exact_quantity import source_baseline
             expected=source_baseline(food,binding.official_servings)
-        if read_ratio(frozen['exact_official_servings'])!=expected or exact!=expected*(1 if kind=='as_recommended' else Fraction(expression['value'])):
+        factor = 1 if kind=='as_recommended' else Fraction(expression['value'])
+        if kind == 'visual':
+            from .visual_comparison import relative_amount
+            factor = relative_amount(binding, expression['unit'], expression['value'])
+        if factor is None or read_ratio(frozen['exact_official_servings'])!=expected or exact!=expected*factor:
             raise ValueError('recommendation expression differs from frozen baseline')
     elif kind=='visual':
         if binding is None or binding.calibration is None:
@@ -149,3 +181,50 @@ def validate_fact_evidence(fact, food, binding=None, plan_id=None):
             raise ValueError('visual expression differs from frozen calibration')
     elif kind!='same_as_draft':
         raise ValueError('unsupported exact quantity expression')
+
+
+def clarified_physical_quantity(context, target, candidate, quantity):
+    """Rebind only a fact-owned physical unit after explicit identity selection.
+
+    Unit IDs and serving ratios belong to recipes. Six ounces can survive an
+    identity clarification; six scoops/items or calibrated shapes cannot.
+    """
+    if candidate is None or target is None or target.fact_kind!='additional' or not target.fact.quantity_evidence_json:
+        return quantity
+    from .meal_report_whole_message import SemanticQuantity
+    prior=json.loads(target.fact.quantity_evidence_json)
+    expression=prior.get('expression')
+    if not expression:
+        return quantity
+    if quantity is not None and quantity.kind=='unspecified' and quantity.text:
+        return quantity  # Explicit uncertainty must not be replaced by a saved amount.
+    retained=quantity is None or quantity.kind in {'unspecified','same_as_draft'}
+    q=SemanticQuantity.model_validate(expression) if retained else quantity
+    if q.kind=='measure' and not (q.unit or '').startswith('unit_'):
+        from .standard_volume import literal_measure
+        q=literal_measure(q) or q
+    if q.kind=='measure' and q.unit in _PORTABLE_UNITS:
+        return q  # Revalidate the retained physical amount against the selected food.
+    if q.kind not in {'presentation_unit','measure'}:
+        return quantity
+    if not retained and q.unit!=expression.get('unit'):
+        return quantity  # An unrelated foreign unit cannot acquire this fact's authority.
+    owned=[u for u in candidate.reportable_units if u.unit_id==q.unit]
+    if not owned:
+        from .continuation_contract import candidate_key
+        choices={key for c in context.effective_draft.clarifications
+            if c.fact_key==target.fact.fact_id and c.dimension=='identity' for key in c.candidate_keys}
+        if target.identity_status=='resolved':
+            choices={candidate_key(c) for c in context.world.candidates if c.candidate_id==target.food_id}
+        owned=[u for c in context.world.candidates if candidate_key(c) in choices
+            for u in c.reportable_units if u.unit_id==q.unit]
+    if len(owned)!=1 or owned[0].kind not in {'exact_authoritative','authoritative_household'}:
+        return quantity
+    old=owned[0]
+    if old.normalized_unit not in _PORTABLE_UNITS:
+        return quantity
+    unit=next((u for u in candidate.reportable_units
+        if u.kind==old.kind and u.normalized_unit==old.normalized_unit),None)
+    if unit is None:
+        return quantity  # Never invent density or a utensil/shape conversion.
+    return SemanticQuantity(kind='presentation_unit',value=q.value,unit=unit.unit_id,text=q.text)

@@ -43,6 +43,13 @@ _EXCLUDED_MENU_DISHES = {
     "Vegan Sweet Potato Hash": ("7:181:75968",),
     "Vegetarian Pot Pie-HC-Res": ("7:181:75594", "7:181:76020"),
     "Veggie Pizza": ("7:181:75382", "7:181:75786"),
+    "Dashi Sesame Ginger Roasted Tofu": ("7:181:65133",),
+    "Green Curried Tofu": ("7:181:68321", "7:181:76739"),
+    "Hunan Tofu with Shiitake Mushrooms": ("7:181:71614",),
+    "Pan Seared Chesapeake Tofu and Tomatoes": ("7:181:46525",),
+    "Sesame Broccoli and Tofu": ("7:181:65134",),
+    "Tofu Sofritas": ("7:181:71754",),
+    "Vegan Mapo Tofu": ("7:181:69041",),
 }
 _EXCLUDED_MENU_IDENTITIES = frozenset(
     ("FDMealPlanner", "component", identity)
@@ -74,7 +81,8 @@ def is_personally_excluded(record: NutritionRecord) -> bool:
     qualifier = r"(?:vegan|plant based|meatless|vegetarian|veggie|beyond(?: meat)?|impossible)"
     nearby = r"(?:\s+(?:scrambled|liquid|breakfast|style)){0,2}\s+"
     return bool(
-        re.search(rf"\b{qualifier}{nearby}eggs?\b|\bjust egg\b", name)
+        re.search(r"\btofu\b", name)
+        or re.search(rf"\b{qualifier}{nearby}eggs?\b|\bjust egg\b", name)
         or re.search(
             rf"\b{qualifier}{nearby}(?:sausages?|breakfast patt(?:y|ies))\b",
             name,
